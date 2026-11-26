@@ -1,0 +1,12 @@
+Exosuit sprites added with the exosuit update (ported from Daedalus-Foundation's modular exosuits):
+
+- mech_parts_extra.dmi: single left/right arm sprites, wrecked part sprites and pilot masks, from
+  Baystation12 (https://github.com/Baystation12/Baystation12), icons/mecha; the crawler and cubical
+  chassis are from CEV-Eris (https://github.com/discordia-space/CEV-Eris).
+- mech_equipment_extra.dmi, mech_weapon_overlays_extra.dmi: Baystation12 icons/mecha.
+- eris_equipment.dmi, eris_weapon_overlays.dmi (stun baton, crossbow) and eris_ballistic_shield.dmi
+  (folding ballistic shield): CEV-Eris mech_equipment.dmi, mech_weapon_overlays.dmi and bshield.dmi,
+  states renamed.
+
+All licensed under Creative Commons Attribution-ShareAlike 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/). Credit: the Baystation12 and CEV-Eris contributors.

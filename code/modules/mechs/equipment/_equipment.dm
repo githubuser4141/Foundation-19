@@ -14,6 +14,8 @@
 	var/active_power_use = 1 KILOWATTS // How much does it consume to perform and accomplish usage
 	var/passive_power_use = 0          // For gear that for some reason takes up power even if it's supposedly doing nothing (mech will idly consume power)
 	var/mech_layer = MECH_GEAR_LAYER //For the part where it's rendered as mech gear
+	/// Icon holding the "[icon_state]_[hardpoint]" overlays drawn on the exosuit.
+	var/overlay_icon = 'icons/mecha/mech_weapon_overlays.dmi'
 	var/require_adjacent = TRUE
 	var/active = FALSE //For gear that has an active state (ie, floodlights)
 	var/equipment_flags = ME_ANY_POWER | ME_BYPASS_INTERFACE

@@ -3,12 +3,10 @@
 	desc = "A sleek, modern combat exosuit."
 
 /mob/living/exosuit/premade/combat/Initialize()
-	if(!arms)
-		arms = new /obj/item/mech_component/manipulators/combat(src)
-		arms.color = COLOR_GUNMETAL
-	if(!legs)
-		legs = new /obj/item/mech_component/propulsion/combat(src)
-		legs.color = COLOR_GUNMETAL
+	if(!left_arm && !right_arm)
+		install_limb_pair(/obj/item/mech_component/manipulators/combat, COLOR_GUNMETAL)
+	if(!left_leg && !right_leg)
+		install_limb_pair(/obj/item/mech_component/propulsion/combat, COLOR_GUNMETAL)
 	if(!head)
 		head = new /obj/item/mech_component/sensors/combat(src)
 		head.color = COLOR_GUNMETAL
@@ -33,27 +31,32 @@
 
 /mob/living/exosuit/premade/combat/military/Initialize()
 	. = ..()
-	for(var/obj/thing in list(arms,legs,head,body))
+	for(var/obj/thing in get_parts())
 		thing.color = COLOR_WHITE
 
 /obj/item/mech_component/manipulators/combat
-	name = "combat arms"
-	exosuit_desc_string = "flexible, advanced manipulators"
+	name = "combat arm"
+	exosuit_desc_string = "a flexible, advanced manipulator"
+	desc = "A fast, precise manipulator built to keep a weapon on target. Fits either side of an exosuit."
 	icon_state = "combat_arms"
-	max_damage = 100
+	single_state = "combat_arm"
+	max_damage = 50
 	melee_damage = 30
 	action_delay = 7
-	power_use = 50
+	power_use = 25
 
 /obj/item/mech_component/propulsion/combat
-	name = "combat legs"
-	exosuit_desc_string = "sleek hydraulic legs"
+	name = "combat leg"
+	exosuit_desc_string = "a sleek hydraulic leg"
+	desc = "A fast, sure-footed leg for front-line exosuits. Fits either side of an exosuit."
 	icon_state = "combat_legs"
-	max_damage = 110
+	max_damage = 55
 	move_delay = 3
 	turn_delay = 2
-	power_use = 20
+	power_use = 10
 	movement_flags = PF_OMNI_STRAFE
+	stability = 40
+	footprint = 2
 
 /obj/item/mech_component/sensors/combat
 	name = "combat sensors"

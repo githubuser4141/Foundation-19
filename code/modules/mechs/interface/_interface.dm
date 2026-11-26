@@ -12,23 +12,7 @@
 /mob/living/exosuit/InitializeHud()
 	zone_sel = new
 	if(!LAZYLEN(hud_elements))
-		var/i = 1
-		for(var/hardpoint in hardpoints)
-			var/atom/movable/screen/exosuit/hardpoint/H
-			// those 2 are always forced to the bottom for UI
-			switch(hardpoint)
-				if(HARDPOINT_POWER)
-					H = new /atom/movable/screen/exosuit/hardpoint/power(src, hardpoint)
-					H.screen_loc = "1:6,8"
-				if(HARDPOINT_BACKUP_POWER)
-					H = new /atom/movable/screen/exosuit/hardpoint/power(src, hardpoint)
-					H.screen_loc = "1:6,7"
-				else
-					H = new(src, hardpoint)
-					H.screen_loc = "1:6,[15-i]" //temp
-			hud_elements |= H
-			hardpoint_hud_elements[hardpoint] = H
-			i++
+		build_hardpoint_hud()
 
 		var/list/additional_hud_elements = list(
 			/atom/movable/screen/exosuit/toggle/maint,
@@ -41,9 +25,9 @@
 			/atom/movable/screen/exosuit/toggle/camera,
 			/atom/movable/screen/exosuit/toggle/strafe
 			)
-		if(body && body.pilot_coverage >= 100)
+		if(body && body.is_enclosed())
 			additional_hud_elements += /atom/movable/screen/exosuit/toggle/air
-		i = 0
+		var/i = 0
 		var/pos = 6
 		for(var/additional_hud in additional_hud_elements)
 			var/atom/movable/screen/exosuit/M = new additional_hud(src)
@@ -59,8 +43,63 @@
 		hud_power.screen_loc = "EAST-1:12,CENTER-4:25"
 		hud_elements |= hud_power
 		hud_camera = locate(/atom/movable/screen/exosuit/toggle/camera) in hud_elements
+
+		// Newer controls go down the right edge, under the power readout.
+		var/right_offset = 0
+		for(var/extra_hud in list(/atom/movable/screen/exosuit/toggle/hands, /atom/movable/screen/exosuit/aim, /atom/movable/screen/exosuit/settings))
+			var/atom/movable/screen/exosuit/M = new extra_hud(src)
+			M.screen_loc = "EAST-1:12,CENTER-5:[right_offset]"
+			hud_elements |= M
+			right_offset -= M.height
 		strafing = locate(/atom/movable/screen/exosuit/toggle/strafe) in hud_elements
 
+	refresh_hud()
+
+/// Makes a HUD button for every hardpoint.
+/mob/living/exosuit/proc/build_hardpoint_hud()
+	var/i = 1
+	for(var/hardpoint in hardpoints)
+		var/atom/movable/screen/exosuit/hardpoint/H
+		// those 2 are always forced to the bottom for UI
+		switch(hardpoint)
+			if(HARDPOINT_POWER)
+				H = new /atom/movable/screen/exosuit/hardpoint/power(src, hardpoint)
+				H.screen_loc = "1:6,8"
+			if(HARDPOINT_BACKUP_POWER)
+				H = new /atom/movable/screen/exosuit/hardpoint/power(src, hardpoint)
+				H.screen_loc = "1:6,7"
+			else
+				H = new(src, hardpoint)
+				H.screen_loc = "1:6,[15-i]" //temp
+				i++
+		hud_elements |= H
+		hardpoint_hud_elements[hardpoint] = H
+		var/obj/item/system = hardpoints[hardpoint]
+		if(system)
+			H.holding = system
+			system.screen_loc = H.screen_loc
+			if(hardpoint == selected_hardpoint || armed_hands[hardpoint])
+				H.icon_state = "[initial(H.icon_state)]_selected"
+
+/// Replaces the hardpoint buttons after hardpoints come or go with the parts that hold them.
+/mob/living/exosuit/proc/rebuild_hardpoint_hud()
+	if(selected_hardpoint && !(selected_hardpoint in hardpoints))
+		clear_selected_hardpoint()
+	var/list/old_elements = list()
+	for(var/hardpoint in hardpoint_hud_elements)
+		var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[hardpoint]
+		if(H)
+			old_elements += H
+	for(var/mob/pilot in pilots)
+		pilot.client?.screen -= old_elements
+	client?.screen -= old_elements
+	hud_elements -= old_elements
+	hardpoint_hud_elements.Cut()
+	for(var/atom/movable/screen/exosuit/hardpoint/H in old_elements)
+		H.owner = null
+		H.holding = null
+		qdel(H)
+	build_hardpoint_hud()
 	refresh_hud()
 
 /mob/living/exosuit/handle_hud_icons()
@@ -97,15 +136,14 @@
 		hud_health.add_overlay(GLOB.mech_damage_overlay_cache["critfail"])
 		return
 
-	var/list/part_to_state = list("legs" = legs,"body" = body,"head" = head,"arms" = arms)
+	var/list/part_to_state = list("legs" = get_leg_parts(),"body" = list(body),"head" = list(head),"arms" = get_arm_parts())
 	for(var/part in part_to_state)
 		var/state = 0
-		var/obj/item/mech_component/MC = part_to_state[part]
-		if(MC)
+		for(var/obj/item/mech_component/MC in part_to_state[part])
 			if((emp_damage>EMP_GUI_DISRUPT) && prob(emp_damage*3))
-				state = rand(0,4)
+				state = max(state, rand(0,4))
 			else
-				state = MC.damage_state
+				state = max(state, MC.damage_state)
 		if(!GLOB.mech_damage_overlay_cache["[part]-[state]"])
 			var/image/I = image(icon='icons/mecha/mech_hud.dmi',icon_state="dam_[part]")
 			switch(state)

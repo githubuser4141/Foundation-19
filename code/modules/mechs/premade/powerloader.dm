@@ -3,12 +3,10 @@
 	desc = "An ancient, but well-liked cargo handling exosuit."
 
 /mob/living/exosuit/premade/powerloader/Initialize()
-	if(!arms)
-		arms = new /obj/item/mech_component/manipulators/powerloader(src)
-		arms.color = "#ffbc37"
-	if(!legs)
-		legs = new /obj/item/mech_component/propulsion/powerloader(src)
-		legs.color = "#ffbc37"
+	if(!left_arm && !right_arm)
+		install_limb_pair(/obj/item/mech_component/manipulators/powerloader, "#ffbc37")
+	if(!left_leg && !right_leg)
+		install_limb_pair(/obj/item/mech_component/propulsion/powerloader, "#ffbc37")
 	if(!head)
 		head = new /obj/item/mech_component/sensors/powerloader(src)
 		head.color = "#ffbc37"
@@ -26,10 +24,10 @@
 /mob/living/exosuit/premade/powerloader/mechete/Initialize()
 	. = ..()
 
-	if (arms)
-		arms.color = "#6c8aaf"
-	if (legs)
-		legs.color = "#6c8aaf"
+	for(var/obj/item/mech_component/part in get_arm_parts())
+		part.color = "#6c8aaf"
+	for(var/obj/item/mech_component/part in get_leg_parts())
+		part.color = "#6c8aaf"
 	if (head)
 		head.color = "#6c8aaf"
 	if (body)
@@ -40,20 +38,23 @@
 	install_system(new /obj/item/mech_equipment/mounted_system/melee/mechete(src), HARDPOINT_RIGHT_HAND)
 
 /obj/item/mech_component/manipulators/powerloader
-	name = "exosuit arms"
-	exosuit_desc_string = "heavy-duty industrial lifters"
-	max_damage = 95
-	power_use = 30
-	desc = "The Xion Industrial Digital Interaction Manifolds allow you poke untold dangers from the relative safety of your cockpit."
+	name = "exosuit arm"
+	exosuit_desc_string = "a heavy-duty industrial lifter"
+	max_damage = 48
+	power_use = 15
+	single_state = "loader_arms"
+	desc = "The Xion Industrial Digital Interaction Manifold lets you poke untold dangers from the relative safety of your cockpit. Fits either side of an exosuit."
 
 /obj/item/mech_component/propulsion/powerloader
-	name = "exosuit legs"
-	exosuit_desc_string = "reinforced hydraulic legs"
-	desc = "Wide and stable but not particularly fast."
-	max_damage = 80
+	name = "exosuit leg"
+	exosuit_desc_string = "a reinforced hydraulic leg"
+	desc = "Wide-set and stable but not particularly fast. Fits either side of an exosuit."
+	max_damage = 40
 	move_delay = 3
 	turn_delay = 4
-	power_use = 10
+	power_use = 5
+	stability = 55
+	footprint = 3
 
 /obj/item/mech_component/sensors/powerloader
 	name = "exosuit sensors"
@@ -71,6 +72,8 @@
 /obj/item/mech_component/chassis/powerloader
 	name = "open exosuit chassis"
 	hatch_descriptor = "roll cage"
+	cockpit_side = null
+	width = 2
 	pilot_coverage = 40
 	exosuit_desc_string = "an industrial rollcage"
 	desc = "A Xion industrial brand roll cage. Technically OSHA compliant. Technically."
@@ -115,12 +118,10 @@
 	desc = "A mix and match of industrial parts designed to withstand fires."
 
 /mob/living/exosuit/premade/firefighter/New()
-	if(!arms)
-		arms = new /obj/item/mech_component/manipulators/powerloader(src)
-		arms.color = "#385b3c"
-	if(!legs)
-		legs = new /obj/item/mech_component/propulsion/powerloader(src)
-		legs.color = "#385b3c"
+	if(!left_arm && !right_arm)
+		install_limb_pair(/obj/item/mech_component/manipulators/powerloader, "#385b3c")
+	if(!left_leg && !right_leg)
+		install_limb_pair(/obj/item/mech_component/propulsion/powerloader, "#385b3c")
 	if(!head)
 		head = new /obj/item/mech_component/sensors/powerloader(src)
 		head.color = "#385b3c"
@@ -148,7 +149,7 @@
 
 /mob/living/exosuit/premade/powerloader/old/Initialize()
 	. = ..()
-	var/list/parts = list(arms,legs,head,body)
+	var/list/parts = get_parts()
 	for(var/obj/item/mech_component/MC in parts)
 		if(prob(35))
 			MC.color = rgb(255,rand(188, 225),rand(55, 136))

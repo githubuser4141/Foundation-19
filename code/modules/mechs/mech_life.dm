@@ -15,7 +15,7 @@
 	if(radio)
 		radio.on = (head && head.radio && head.radio.is_functional() && get_cell(FALSE, ME_ANY_POWER))
 
-	body.update_air(hatch_closed && use_air)
+	body?.update_air(hatch_closed && use_air)
 
 	var/powered = get_cell(FALSE, ME_ANY_POWER)?.drain_power(0, 0, calc_power_draw()) > 0
 
@@ -23,7 +23,7 @@
 		//Shut down all systems
 		if(head)
 			head.active_sensors = FALSE
-			hud_camera.queue_icon_update()
+			hud_camera?.queue_icon_update()
 		for(var/hardpoint in hardpoints)
 			var/obj/item/mech_equipment/M = hardpoints[hardpoint]
 			if(istype(M) && M.active && M.passive_power_use)
@@ -45,6 +45,7 @@
 
 	handle_hud_icons()
 	update_hud_alerts()
+	check_low_power_alarm()
 
 	lying = FALSE // Fuck off, carp.
 	handle_vision(powered)
@@ -88,7 +89,7 @@
 	if(abs(environment.temperature - bodytemperature) > 0 )
 		bodytemperature += ((environment.temperature - bodytemperature) / 6)
 
-	if(bodytemperature > material.melting_point * 1.45 ) //A bit higher because I like to assume there's a difference between a mech and a wall
+	if(material && bodytemperature > material.melting_point * 1.45 ) //A bit higher because I like to assume there's a difference between a mech and a wall
 		var/damage = 5
 		if(bodytemperature > material.melting_point * 1.75 )
 			damage = 10
@@ -101,6 +102,7 @@
 
 
 /mob/living/exosuit/death(gibbed)
+	stop_autofire()
 	// Eject the pilot.
 	if(LAZYLEN(pilots))
 		hatch_locked = 0 // So they can get out.
@@ -111,14 +113,9 @@
 	var/obj/wreck = new wreckage_path(get_turf(src), src, gibbed)
 	wreck.name = "wreckage of \the [name]"
 	if(!gibbed)
-		if(arms.loc != src)
-			arms = null
-		if(legs.loc != src)
-			legs = null
-		if(head.loc != src)
-			head = null
-		if(body.loc != src)
-			body = null
+		for(var/obj/item/mech_component/part in get_parts())
+			if(part.loc != src)
+				clear_part_ref(part)
 
 	// Handle the rest of things.
 	..(gibbed, (gibbed ? "explodes!" : "grinds to a halt before collapsing!"))
@@ -135,8 +132,9 @@
 
 	// Hurl our component pieces about.
 	var/list/stuff_to_throw = list()
-	for(var/obj/item/thing in list(arms, legs, head, body))
-		if(thing) stuff_to_throw += thing
+	for(var/obj/item/mech_component/thing in get_parts())
+		if(!thing.integrated)
+			stuff_to_throw += thing
 	for(var/hardpoint in hardpoints)
 		if(hardpoints[hardpoint])
 			var/obj/item/thing = hardpoints[hardpoint]
@@ -154,7 +152,11 @@
 	if(head)
 		sight = head.get_sight(powered)
 		see_invisible = head.get_invisible(powered)
-	if(body && (body.pilot_coverage < 100 || body.transparent_cabin) || !hatch_closed)
+	else
+		// No sensors: only what can be seen through the cockpit.
+		sight = BLIND
+		see_invisible = 0
+	if(body && (body.pilot_coverage < 100 || body.transparent_cabin || !body.is_enclosed()) || !hatch_closed)
 		sight &= ~BLIND
 
 	if(sight & BLIND && !was_blind)

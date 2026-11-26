@@ -6,18 +6,9 @@
 	var/decal
 
 /mob/living/exosuit/premade/Initialize()
-	if(arms)
-		arms.decal = decal
-		arms.prebuild()
-	if(legs)
-		legs.decal = decal
-		legs.prebuild()
-	if(head)
-		head.decal = decal
-		head.prebuild()
-	if(body)
-		body.decal = decal
-		body.prebuild()
+	for(var/obj/item/mech_component/part in get_parts())
+		part.decal = decal
+		part.prebuild()
 	if(!material)
 		material = SSmaterials.get_material_by_name(MATERIAL_STEEL)
 	. = ..()
@@ -132,15 +123,17 @@
 		)
 
 	var/mech_colour = super_random ? FALSE : pick(use_colours)
-	if(!arms)
-		var/armstype = pick(typesof(/obj/item/mech_component/manipulators)-/obj/item/mech_component/manipulators)
-		arms = new armstype(src)
-		arms.color = mech_colour ? mech_colour : pick(use_colours)
-	if(!legs)
-		var/legstype = pick(typesof(/obj/item/mech_component/propulsion)-/obj/item/mech_component/propulsion)
-		legs = new legstype(src)
-		legs.color = mech_colour ? mech_colour : pick(use_colours)
-	if(!head)
+	if(!body)
+		var/bodytype = pick(typesof(/obj/item/mech_component/chassis)-/obj/item/mech_component/chassis)
+		body = new bodytype(src)
+		body.color = mech_colour ? mech_colour : pick(use_colours)
+	if(!left_arm && !right_arm && body.allows_arms)
+		var/armstype = pick(subtypesof(/obj/item/mech_component/manipulators) - typesof(/obj/item/mech_component/manipulators/integrated))
+		install_limb_pair(armstype, mech_colour ? mech_colour : pick(use_colours))
+	if(!left_leg && !right_leg)
+		var/legstype = pick(subtypesof(/obj/item/mech_component/propulsion))
+		install_limb_pair(legstype, mech_colour ? mech_colour : pick(use_colours))
+	if(!head && body.allows_sensors)
 		var/headtype = pick(typesof(/obj/item/mech_component/sensors)-/obj/item/mech_component/sensors)
 		head = new headtype(src)
 		head.color = mech_colour ? mech_colour : pick(use_colours)

@@ -6,22 +6,19 @@
 		remove_system(hardpoint, force = 1)
 	hardpoints.Cut()
 
-	if(arms)
-		frame.arms = arms
-		arms.forceMove(frame)
-		arms = null
-	if(legs)
-		frame.legs = legs
-		legs.forceMove(frame)
-		legs = null
-	if(body)
-		frame.body = body
-		body.forceMove(frame)
-		body = null
-	if(head)
-		frame.head = head
-		head.forceMove(frame)
-		head = null
+	// Built-in parts are rebuilt when the chassis is next fitted.
+	for(var/obj/item/mech_component/part in get_parts())
+		if(part.integrated)
+			clear_part_ref(part)
+			qdel(part)
+	for(var/obj/item/mech_component/part in get_parts())
+		frame.take_part(part, part.side)
+	left_arm = null
+	right_arm = null
+	left_leg = null
+	right_leg = null
+	body = null
+	head = null
 
 	frame.is_wired = FRAME_WIRED_ADJUSTED
 	frame.is_reinforced = FRAME_REINFORCED_WELDED
@@ -40,7 +37,8 @@
 			target = hardpoint
 			break
 
-	hardpoints[target] = null
+	if(target in hardpoints)
+		hardpoints[target] = null
 
 	if(target == selected_hardpoint)
 		clear_selected_hardpoint()
@@ -48,7 +46,8 @@
 	UnregisterSignal(module_to_forget, COMSIG_PARENT_QDELETING)
 
 	var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[target]
-	H.holding = null
+	if(H)
+		H.holding = null
 
 	hud_elements -= module_to_forget
 	refresh_hud()
@@ -60,7 +59,7 @@
 			pilot.client.screen -= module_to_forget
 
 /mob/living/exosuit/proc/install_system(obj/item/system, system_hardpoint, mob/user)
-	if(hardpoints_locked || hardpoints[system_hardpoint])
+	if(hardpoints_locked || !(system_hardpoint in hardpoints) || hardpoints[system_hardpoint])
 		return FALSE
 
 	var/obj/item/mech_equipment/ME = system
@@ -68,11 +67,10 @@
 		if(ME.restricted_hardpoints && !(system_hardpoint in ME.restricted_hardpoints))
 			return FALSE
 		if(ME.restricted_software)
-			if(!head || !head.software)
-				return FALSE
+			var/list/software = get_software()
 			var/found
-			for(var/software in ME.restricted_software)
-				if(software in head.software.installed_software)
+			for(var/program in ME.restricted_software)
+				if(program in software)
 					found = TRUE
 					break
 			if(!found)
@@ -103,9 +101,9 @@
 	ME.installed(src)
 
 	var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[system_hardpoint]
-	H.holding = system
-
-	system.screen_loc = H.screen_loc
+	if(H)
+		H.holding = system
+		system.screen_loc = H.screen_loc
 	system.hud_layerise()
 
 	hud_elements |= system
@@ -141,7 +139,8 @@
 	UnregisterSignal(system, COMSIG_PARENT_QDELETING)
 
 	var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[system_hardpoint]
-	H.holding = null
+	if(H)
+		H.holding = null
 
 	for(var/thing in pilots)
 		var/mob/pilot = thing

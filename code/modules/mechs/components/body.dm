@@ -37,6 +37,26 @@
 	var/max_pilot_size = MOB_LARGE
 	has_hardpoints = list(HARDPOINT_BACK, HARDPOINT_LEFT_SHOULDER, HARDPOINT_RIGHT_SHOULDER, HARDPOINT_POWER, HARDPOINT_BACKUP_POWER)
 	var/climb_time = 3 SECONDS
+	/// Takes arm parts. Chassis with manipulators built in (the crawler) don't.
+	var/allows_arms = TRUE
+	/// Takes sensors. Without them the pilot looks out for themselves.
+	var/allows_sensors = TRUE
+	/// Has a hatch to open and shut. Without one the cockpit is always open.
+	var/has_hatch = TRUE
+	/// Built-in manipulators: an arms part fitted along with the chassis that can't be taken off.
+	var/integrated_arms_type
+	/// Software the chassis runs itself (for chassis that take no sensors).
+	var/list/integrated_software
+	/// Optional control module in the chassis, for software on exosuits without sensors.
+	var/obj/item/mech_component/control_module/software
+	/// Multipliers on pilot_coverage for shots from the front, the sides and behind, or null for the
+	/// same cover all round. Clamped to 0-100 after multiplying.
+	var/list/coverage_multipliers
+	/// Which side the cockpit opens on (MECH_FLIP_*), or null for a cockpit open all round. Pilots of
+	/// an exosuit toppled onto this side have a hard time getting out.
+	var/cockpit_side = MECH_FLIP_FRONT
+	/// How wide and top-heavy the chassis is, 1-3. A chassis wider than its legs' footprint is unstable.
+	var/width = 2
 
 /obj/item/mech_component/chassis/New()
 	..()
@@ -51,6 +71,7 @@
 		)
 
 /obj/item/mech_component/chassis/Destroy()
+	QDEL_NULL(software)
 	QDEL_NULL(diagnostics)
 	QDEL_NULL(m_armour)
 	QDEL_NULL(air_supply)
@@ -62,6 +83,7 @@
 	m_armour =    locate() in src
 	air_supply =  locate() in src
 	storage_compartment = locate() in src
+	software = locate() in src
 
 /obj/item/mech_component/chassis/show_missing_parts(mob/user)
 	if(!diagnostics)
@@ -148,6 +170,12 @@
 			return
 		if(install_component(thing, user))
 			m_armour = thing
+	else if(istype(thing, /obj/item/mech_component/control_module))
+		if(software)
+			to_chat(user, SPAN_WARNING("\The [src] already has a control module installed."))
+			return
+		if(install_component(thing, user))
+			software = thing
 	else
 		return ..()
 
@@ -185,3 +213,32 @@
 		to_chat(user, SPAN_NOTICE(" Armor Integrity: <b>[round((((m_armour.max_dam - m_armour.total_dam) / m_armour.max_dam)) * 100)]%</b>"))
 	else
 		to_chat(user, SPAN_WARNING(" Armor Missing or Non-functional."))
+
+/// TRUE if the cockpit is sealed (has life support and blocks most shots).
+/obj/item/mech_component/chassis/proc/is_enclosed()
+	return pilot_coverage >= 100 && has_hatch
+
+/**
+ * Percent chance a shot coming from `attack_dir` is stopped before it reaches the pilot, for an
+ * exosuit facing `facing`.
+ */
+/obj/item/mech_component/chassis/proc/get_pilot_coverage(attack_dir, facing)
+	if(!length(coverage_multipliers) || !attack_dir)
+		return pilot_coverage
+	var/relative = (dir2angle(attack_dir) - dir2angle(facing) + 360) % 360
+	var/multiplier = coverage_multipliers[3] // Behind.
+	if(relative == 0 || relative == 45 || relative == 315)
+		multiplier = coverage_multipliers[1]
+	else if(relative == 90 || relative == 270)
+		multiplier = coverage_multipliers[2]
+	return clamp(pilot_coverage * multiplier, 0, 100)
+
+/// Software from the chassis's own control module and built-in systems, unless it's wrecked.
+/obj/item/mech_component/chassis/proc/get_software()
+	. = list()
+	if(is_wrecked())
+		return
+	if(software)
+		. |= software.installed_software
+	if(integrated_software)
+		. |= integrated_software

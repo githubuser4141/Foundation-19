@@ -9,11 +9,7 @@
 
 /obj/item/mech_equipment/mounted_system/taser/MouseDragInteraction(src_object, over_object, src_location, over_location, src_control, over_control, params, mob/user)
 	. = ..()
-
-	if(over_object)
-		var/obj/item/gun/gun = holding
-		if(istype(gun) && gun.can_autofire())
-			gun.Fire(get_turf(over_object), owner, params, (get_dist(over_object, owner) <= 1), FALSE)
+	// Automatic fire while the button is held is run by the exosuit (see mech_combat.dm).
 
 /obj/item/mech_equipment/mounted_system/taser/ion
 	name = "mounted ion rifle"
@@ -298,6 +294,10 @@
 	var/blocking = FALSE
 	restricted_hardpoints = list(HARDPOINT_LEFT_HAND, HARDPOINT_RIGHT_HAND)
 	restricted_software = list(MECH_SOFTWARE_UTILITY)
+	/// Sprite the shield is drawn from on the exosuit.
+	var/aura_icon = 'icons/mecha/ballistic_shield.dmi'
+	/// Has a raised sprite ("mech_shield_on_[hardpoint]") shown while blocking.
+	var/has_raised_sprite = FALSE
 
 /obj/item/mech_equipment/ballistic_shield/installed(mob/living/exosuit/_owner)
 	. = ..()
@@ -327,7 +327,7 @@
 						for(var/mob/living/M in T)
 							if (!M.Adjacent(owner))
 								continue
-							M.attack_generic(owner, (owner.arms ? owner.arms.melee_damage * 1.2 : 0), "slammed")
+							M.attack_generic(owner, (owner.get_best_arm() ? owner.get_best_arm().melee_damage * 1.2 : 0), "slammed")
 							M.throw_at(get_edge_target_turf(owner ,owner.dir),5, 2)
 						do_attack_effect(T, "smash")
 
@@ -339,9 +339,11 @@
 			playsound(src ,'sounds/effects/bamf.ogg',35,1)
 			owner.setClickCooldown(0.8 SECONDS)
 			blocking = TRUE
+			aura?.update_shield_state()
 			last_max_block = world.time
 			do_after(owner, 0.75 SECONDS, get_turf(user), do_flags = DO_SHOW_USER | DO_TARGET_CAN_TURN)
 			blocking = FALSE
+			aura?.update_shield_state()
 		else
 			to_chat(user, SPAN_WARNING("You are not ready to block again!"))
 
@@ -382,6 +384,13 @@
 		//Reset timer for maximum chainblocks
 		last_max_block = 0
 
+/// CEV-Eris's folding ballistic shield (sprite CC BY-SA 3.0): carried folded, raised to block.
+/obj/item/mech_equipment/ballistic_shield/folding
+	name = "exosuit folding ballistic shield"
+	desc = "A heavy folding shield that swings up in front of the exosuit to block."
+	aura_icon = 'icons/mecha/eris_ballistic_shield.dmi'
+	has_raised_sprite = TRUE
+
 /obj/aura/mech_ballistic
 	icon = 'icons/mecha/ballistic_shield.dmi'
 	name = "mech_ballistic_shield"
@@ -393,17 +402,23 @@
 /obj/aura/mech_ballistic/Initialize(maploading, obj/item/mech_equipment/ballistic_shield/holder)
 	. = ..()
 	shield = holder
+	if(holder)
+		icon = holder.aura_icon
+	update_shield_state()
 
-	//Get where we are attached so we know what icon to use
-	if (holder && holder.owner)
-		var/mob/living/exosuit/E = holder.owner
-		for (var/hardpoint in E.hardpoints)
-			var/obj/item/mech_equipment/hardpoint_object = E.hardpoints[hardpoint]
-			if (holder == hardpoint_object)
-				icon_state = "mech_shield_[hardpoint]"
-				var/image/I = image(icon, "[icon_state]_over")
-				I.layer = ABOVE_HUMAN_LAYER
-				add_overlay(I)
+/// Picks the sprite for the hardpoint the shield is on, raised while blocking if it has one.
+/obj/aura/mech_ballistic/proc/update_shield_state()
+	cut_overlays()
+	if(!shield?.owner)
+		return
+	var/hardpoint = shield.owner.get_inventory_slot(shield)
+	if(!hardpoint)
+		return
+	icon_state = "mech_shield[shield.blocking && shield.has_raised_sprite ? "_on" : ""]_[hardpoint]"
+	if(mech_icon_has_state(icon, "[icon_state]_over"))
+		var/image/I = image(icon, "[icon_state]_over")
+		I.layer = ABOVE_HUMAN_LAYER
+		add_overlay(I)
 
 /obj/aura/mech_ballistic/added_to(mob/living/target)
 	. = ..()

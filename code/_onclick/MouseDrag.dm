@@ -14,12 +14,21 @@
 		gun.set_autofire(over_object, src)
 
 /mob/proc/OnMouseDown(atom/object, location, control, params)
+	// Exosuit pilots hold the exosuit's trigger instead.
+	if(istype(loc, /mob/living/exosuit))
+		var/mob/living/exosuit/E = loc
+		E.pilot_mouse_down(src, object, params)
+		return
 	var/obj/item/gun/gun = get_active_hand()
 	var/list/click_params = params2list(params)
 	if(istype(object) && (isturf(object) || isturf(object.loc)) && !incapacitated() && istype(gun) && !click_params["shift"])
 		gun.set_autofire(object, src)
 
 /mob/proc/OnMouseUp(atom/object, location, control, params)
+	if(istype(loc, /mob/living/exosuit))
+		var/mob/living/exosuit/E = loc
+		E.pilot_mouse_up(src)
+		return
 	var/obj/item/gun/gun = get_active_hand()
 	if(istype(gun))
 		gun.clear_autofire()

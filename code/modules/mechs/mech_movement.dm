@@ -19,8 +19,11 @@
 				i.Move(box)
 		// Check for walking sound
 		if(!isinspace())
-			if(legs && legs.mech_step_sound)
-				playsound(src.loc,legs.mech_step_sound,40,1)
+			var/step_sound = get_step_sound()
+			if(step_sound)
+				playsound(src.loc, step_sound, 40, 1)
+			if(isturf(loc))
+				check_step_topple(loc)
 
 /mob/living/exosuit/can_ztravel()
 	if(Allow_Spacemove()) //Handle here
@@ -86,11 +89,15 @@
 	var/mob/living/exosuit/exosuit = host
 	if((!(mover in exosuit.pilots) && mover != exosuit) || exosuit.incapacitated() || mover.incapacitated())
 		return MOVEMENT_STOP
-	if(!exosuit.legs)
+	if(exosuit.flipped)
+		to_chat(mover, SPAN_WARNING("\The [exosuit] is lying on its [exosuit.flipped]. It needs help to get up."))
+		exosuit.SetMoveCooldown(15)
+		return MOVEMENT_STOP
+	if(!length(exosuit.get_leg_parts()))
 		to_chat(mover, SPAN_WARNING("\The [exosuit] has no means of propulsion!"))
 		exosuit.SetMoveCooldown(3)
 		return MOVEMENT_STOP
-	if(!exosuit.legs.motivator || !exosuit.legs.motivator.is_functional())
+	if(!exosuit.get_working_leg_sides())
 		to_chat(mover, SPAN_WARNING("Your motivators are damaged! You can't move!"))
 		exosuit.SetMoveCooldown(15)
 		return MOVEMENT_STOP
@@ -99,7 +106,7 @@
 		exosuit.SetMoveCooldown(3)
 		return MOVEMENT_STOP
 	var/obj/item/cell/C = exosuit.get_cell(FALSE , ME_CELL_POWERED | ME_ENGINE_POWERED)
-	if(!C || !C.check_charge(exosuit.legs.power_use * CELLRATE))
+	if(!C || !C.check_charge(exosuit.get_leg_power_use() * CELLRATE))
 		to_chat(mover, SPAN_WARNING("The power indicator flashes briefly."))
 		exosuit.SetMoveCooldown(3) //On fast exosuits this got annoying fast
 		return MOVEMENT_STOP
@@ -120,30 +127,36 @@
 	if(failed)
 		moving_dir = pick(GLOB.cardinal - exosuit.dir)
 
-	exosuit.get_cell()?.use(exosuit.legs.power_use * CELLRATE)
+	exosuit.get_cell()?.use(exosuit.get_leg_power_use() * CELLRATE)
 
 	if(direction & (UP|DOWN))
 		var/txt_dir = direction & UP ? "upwards" : "downwards"
 		exosuit.visible_message(SPAN_NOTICE("\The [exosuit] moves [txt_dir]."))
-	var/moveCooldown = exosuit.legs ? exosuit.legs.move_delay : 3
+	var/list/delays = exosuit.get_leg_delays()
+	var/moveCooldown = delays[1] || 3
+	var/turnCooldown = delays[2] || 3
+	var/turn_sound = exosuit.get_turn_sound()
 	if(exosuit.dir != direction)
 		if(!(direction & (UP|DOWN)))
 			if(exosuit.mech_flags & MF_STRAFING)
-				var/strafe_flags = exosuit.legs.movement_flags
+				var/strafe_flags = exosuit.get_leg_movement_flags()
 				if(direction == reverse_direction(exosuit.dir) && !(strafe_flags & PF_STRAIGHT_STRAFE) || ((direction & (turn(exosuit.dir,90)|turn(exosuit.dir,-90))) && !(strafe_flags & PF_SIDE_STRAFE)))
-					playsound(exosuit.loc, exosuit.legs.mech_turn_sound, 40,1)
+					if(turn_sound)
+						playsound(exosuit.loc, turn_sound, 40,1)
 					exosuit.setDir(moving_dir)
-					exosuit.SetMoveCooldown(exosuit.legs.turn_delay)
+					exosuit.SetMoveCooldown(turnCooldown)
 					return MOVEMENT_HANDLED
 				moveCooldown *= STRAFING_DELAY_MULTIPLIER
 			else
-				playsound(exosuit.loc, exosuit.legs.mech_turn_sound, 40,1)
+				if(turn_sound)
+					playsound(exosuit.loc, turn_sound, 40,1)
 				exosuit.setDir(moving_dir)
-				exosuit.SetMoveCooldown(exosuit.legs.turn_delay)
+				exosuit.SetMoveCooldown(turnCooldown)
 				return MOVEMENT_HANDLED
 	exosuit.SetMoveCooldown(moveCooldown)
 	var/turf/target_loc = get_step(exosuit, direction)
-	if(target_loc && exosuit.legs && exosuit.legs.can_move_on(exosuit.loc, target_loc) && exosuit.MayEnterTurf(target_loc))
+	var/obj/item/mech_component/propulsion/lead_leg = exosuit.left_leg || exosuit.right_leg
+	if(target_loc && lead_leg && lead_leg.can_move_on(exosuit.loc, target_loc) && exosuit.MayEnterTurf(target_loc))
 		exosuit.Move(target_loc)
 	return MOVEMENT_HANDLED
 
@@ -187,5 +200,20 @@
 /mob/living/exosuit/handle_fall_effect(turf/landing)
 	// Return here if for any reason you shouldn´t take damage
 	..()
-	if(legs)
-		legs.handle_vehicle_fall()
+	// Legs built for it land on their feet more often than not.
+	var/fall_damage = 0
+	var/list/leg_parts = get_leg_parts()
+	for(var/obj/item/mech_component/propulsion/leg in leg_parts)
+		fall_damage = max(fall_damage, leg.max_fall_damage)
+	if(!length(leg_parts))
+		fall_damage = 30
+	for(var/obj/item/mech_component/propulsion/leg in leg_parts)
+		hit_limb(leg, rand(0, fall_damage), BRUTE)
+	if(!QDELETED(src))
+		try_topple(fall_damage ? 50 : 10, "lands badly")
+
+/// Power drawn per step: every fitted leg's.
+/mob/living/exosuit/proc/get_leg_power_use()
+	. = 0
+	for(var/obj/item/mech_component/propulsion/leg in get_leg_parts())
+		. += leg.power_use

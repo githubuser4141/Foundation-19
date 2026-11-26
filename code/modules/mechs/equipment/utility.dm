@@ -31,6 +31,15 @@
 	. = ..()
 
 	if(.)
+		// Haul a toppled exosuit back onto its feet.
+		var/mob/living/exosuit/toppled = target
+		if(istype(toppled) && toppled.flipped && toppled != owner)
+			owner.visible_message(SPAN_NOTICE("\The [owner] grips \the [toppled] with its clamp and starts hauling it upright."))
+			playsound(owner, 'sounds/mecha/hydraulic.ogg', 50, TRUE)
+			if(do_after(owner, 3 SECONDS, toppled, bonus_percentage = 25) && toppled.flipped && owner.Adjacent(toppled))
+				owner.visible_message(SPAN_NOTICE("\The [owner] hauls \the [toppled] back onto its feet."))
+				toppled.set_upright(user)
+			return
 		if(length(carrying) >= carrying_capacity)
 			to_chat(user, SPAN_WARNING("\The [src] is fully loaded!"))
 			return
@@ -118,11 +127,11 @@
 			var/mob/living/M = target
 			if(user.a_intent == I_HURT)
 				admin_attack_log(user, M, "attempted to clamp [M] with [src] ", "Was subject to a clamping attempt.", ", using \a [src], attempted to clamp")
-				owner.setClickCooldown(owner.arms ? owner.arms.action_delay * 3 : 30) //This is an inefficient use of your powers
+				owner.setClickCooldown(owner.get_best_arm() ? owner.get_best_arm().action_delay * 3 : 30) //This is an inefficient use of your powers
 				if(prob(33))
 					owner.visible_message(SPAN_DANGER("[owner] swings its [src] in a wide arc at [target] but misses completely!"))
 					return
-				M.attack_generic(owner, (owner.arms ? owner.arms.melee_damage * 1.5 : 0), "slammed") //Honestly you should not be able to do this without hands, but still
+				M.attack_generic(owner, (owner.get_best_arm() ? owner.get_best_arm().melee_damage * 1.5 : 0), "slammed") //Honestly you should not be able to do this without hands, but still
 				M.throw_at(get_edge_target_turf(owner ,owner.dir),5, 2)
 				to_chat(user, SPAN_WARNING("You slam [target] with [src.name]."))
 				owner.visible_message(SPAN_DANGER("[owner] slams [target] with the hydraulic clamp."))
@@ -210,6 +219,8 @@
 	var/l_outer_range = 6
 	var/mode = MODE_CIRCULAR
 	var/obj/effect/light_effect
+	/// Colour of the light, from the exosuit's spotlight settings.
+	var/l_color = "#ffffff"
 	/// Defines how far the directiona light is projected
 	var/effect_steps = 2
 	origin_tech = list(TECH_MATERIAL = 1, TECH_ENGINEERING = 1)
@@ -268,6 +279,7 @@
 /obj/item/mech_equipment/light/installed(mob/living/exosuit/_owner)
 	. = ..()
 	update_icon()
+	apply_spotlight_settings()
 	RegisterSignals(owner, list(COMSIG_MOVED, COMSIG_ATOM_DIR_CHANGE), PROC_REF(on_move))
 
 /obj/item/mech_equipment/light/uninstalled()
@@ -286,6 +298,23 @@
 	if(user.loc != owner || !isliving(user) || user.is_alive() || !owner)
 		return
 	toggle_mode(FALSE, user)
+
+/// Takes colour and brightness from the exosuit's spotlight settings, and relights if it's on.
+/obj/item/mech_equipment/light/proc/apply_spotlight_settings()
+	if(!owner)
+		return
+	var/scale = owner.spotlight_brightness / 100
+	l_color = owner.get_spotlight_colour()
+	l_max_bright = clamp(initial(l_max_bright) * scale, 0.2, 2)
+	l_outer_range = max(2, round(initial(l_outer_range) * scale))
+	if(!on)
+		return
+	passive_power_use = 0.1 KILOWATTS * max(1, scale)
+	switch(mode)
+		if(MODE_CIRCULAR)
+			set_light(l_max_bright, l_inner_range, l_outer_range, l_color = l_color)
+		if(MODE_DIRECTED)
+			light_effect.set_light(l_max_bright, l_inner_range, l_outer_range, l_color = l_color)
 
 /obj/item/mech_equipment/light/proc/toggle(mob/user)
 	if(on)
@@ -316,6 +345,7 @@
 	owner.update_icon()
 	active = on
 	passive_power_use = on ? 0.1 KILOWATTS : 0
+	apply_spotlight_settings()
 
 /obj/item/mech_equipment/light/deactivate()
 	if(on)

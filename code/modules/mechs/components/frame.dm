@@ -15,9 +15,11 @@
 	pixel_x = -8
 	atom_flags = ATOM_FLAG_CAN_BE_PAINTED
 
-	// Holders for the final product.
-	var/obj/item/mech_component/manipulators/arms
-	var/obj/item/mech_component/propulsion/legs
+	// Holders for the final product. Arms and legs by side; a pair is in both.
+	var/obj/item/mech_component/manipulators/left_arm
+	var/obj/item/mech_component/manipulators/right_arm
+	var/obj/item/mech_component/propulsion/left_leg
+	var/obj/item/mech_component/propulsion/right_leg
 	var/obj/item/mech_component/sensors/head
 	var/obj/item/mech_component/chassis/body
 	var/is_wired = 0
@@ -27,29 +29,33 @@
 
 /obj/structure/heavy_vehicle_frame/set_color(new_colour)
 	var/painted_component = FALSE
-	for(var/obj/item/mech_component/comp in list(body, arms, legs, head))
+	for(var/obj/item/mech_component/comp in get_parts())
 		if(comp.set_color(new_colour))
 			painted_component = TRUE
 	if(painted_component)
 		queue_icon_update()
 
 /obj/structure/heavy_vehicle_frame/Destroy()
-	QDEL_NULL(arms)
-	QDEL_NULL(legs)
-	QDEL_NULL(head)
-	QDEL_NULL(body)
+	for(var/obj/item/mech_component/part in get_parts())
+		qdel(part)
+	clear_parts()
 	. = ..()
 
 /obj/structure/heavy_vehicle_frame/examine(mob/user)
 	. = ..()
-	if(!arms)
-		to_chat(user, SPAN_WARNING("It is missing manipulators."))
-	if(!legs)
-		to_chat(user, SPAN_WARNING("It is missing propulsion."))
-	if(!head)
-		to_chat(user, SPAN_WARNING("It is missing sensors."))
 	if(!body)
 		to_chat(user, SPAN_WARNING("It is missing a chassis."))
+	if(!body || body.allows_arms)
+		if(!left_arm)
+			to_chat(user, SPAN_NOTICE("It has no left arm."))
+		if(!right_arm)
+			to_chat(user, SPAN_NOTICE("It has no right arm."))
+	if(!left_leg)
+		to_chat(user, SPAN_NOTICE("It has no left leg."))
+	if(!right_leg)
+		to_chat(user, SPAN_NOTICE("It has no right leg."))
+	if(!head && (!body || body.allows_sensors))
+		to_chat(user, SPAN_NOTICE("It has no sensors."))
 	if(is_wired == FRAME_WIRED)
 		to_chat(user, SPAN_WARNING("It has not had its wiring adjusted."))
 	else if(!is_wired)
@@ -62,13 +68,19 @@
 		to_chat(user, SPAN_WARNING("It does not have any internal reinforcement."))
 
 /obj/structure/heavy_vehicle_frame/on_update_icon()
-	var/list/new_overlays = get_mech_images(list(legs, head, body, arms), layer)
+	var/list/new_overlays = get_mech_images(list(body, head), layer)
 	if(body)
 		density = TRUE
-		add_overlay(get_mech_image(null, "[body.icon_state]_cockpit", body.icon, body.color))
+		var/image/cockpit = body.get_mech_overlay(layer, "_cockpit", FALSE)
+		if(cockpit)
+			new_overlays += cockpit
 		if(body.pilot_coverage < 100 || body.transparent_cabin)
-			new_overlays += get_mech_image(null, "[body.icon_state]_open_overlay", body.icon, body.color)
-	else
+			var/image/cage = body.get_mech_overlay(layer, "_overlay_open")
+			if(cage)
+				new_overlays += cage
+	new_overlays += get_mech_images(get_leg_parts(), layer)
+	new_overlays += get_mech_images(get_arm_parts(), layer)
+	if(!body)
 		density = FALSE
 	set_overlays(new_overlays)
 	if(density != opacity)
@@ -90,21 +102,19 @@
 			is_reinforced = 0
 			return
 
-		var/to_remove = input("Which component would you like to remove") as null|anything in list(arms, body, legs, head)
+		var/list/choices = list()
+		for(var/obj/item/mech_component/part in get_parts())
+			if(!part.integrated)
+				choices[part.get_side_name()] = part
+		var/picked = input("Which component would you like to remove") as null|anything in choices
+		var/obj/item/mech_component/to_remove = choices[picked]
 
 		if(!to_remove)
 			to_chat(user, SPAN_WARNING("There are no components to remove."))
 			return
 
 		if(uninstall_component(to_remove, user))
-			if(to_remove == arms)
-				arms = null
-			else if(to_remove == body)
-				body = null
-			else if(to_remove == legs)
-				legs = null
-			else if(to_remove == head)
-				head = null
+			release_part(to_remove)
 
 		update_icon()
 		return
@@ -112,9 +122,9 @@
 	// Final construction step.
 	else if(isScrewdriver(thing))
 
-		// Check for basic components.
-		if(!(arms && legs && head && body))
-			to_chat(user,  SPAN_WARNING("There are still parts missing from \the [src]."))
+		// Only the chassis is needed. Arms, legs and sensors are optional.
+		if(!body)
+			to_chat(user,  SPAN_WARNING("\The [src] has no chassis."))
 			return
 
 		// Check for wiring.
@@ -139,7 +149,7 @@
 		if(!user.do_skilled(50, SKILL_DEVICES, src))
 			return
 
-		if(is_reinforced < FRAME_REINFORCED_WELDED || is_wired < FRAME_WIRED_ADJUSTED || !(arms && legs && head && body) || QDELETED(src) || QDELETED(user))
+		if(is_reinforced < FRAME_REINFORCED_WELDED || is_wired < FRAME_WIRED_ADJUSTED || !body || QDELETED(src) || QDELETED(user))
 			return
 
 		// We're all done. Finalize the exosuit and pass the frame to the new system.
@@ -147,10 +157,7 @@
 		visible_message(SPAN_NOTICE("\The [user] finishes off \the [M]."))
 		playsound(user.loc, 'sounds/items/Screwdriver.ogg', 100, 1)
 
-		arms = null
-		legs = null
-		head = null
-		body = null
+		clear_parts()
 		qdel(src)
 
 		return
@@ -259,43 +266,9 @@
 		else
 			to_chat(user, SPAN_WARNING("Not enough fuel!"))
 			return
-	// Installing basic components.
-	else if(istype(thing,/obj/item/mech_component/manipulators))
-		if(arms)
-			to_chat(user, SPAN_WARNING("\The [src] already has manipulators installed."))
-			return
-		if(install_component(thing, user))
-			if(arms)
-				thing.dropInto(loc)
-				return
-			arms = thing
-	else if(istype(thing,/obj/item/mech_component/propulsion))
-		if(legs)
-			to_chat(user, SPAN_WARNING("\The [src] already has a propulsion system installed."))
-			return
-		if(install_component(thing, user))
-			if(legs)
-				thing.dropInto(loc)
-				return
-			legs = thing
-	else if(istype(thing,/obj/item/mech_component/sensors))
-		if(head)
-			to_chat(user, SPAN_WARNING("\The [src] already has a sensor array installed."))
-			return
-		if(install_component(thing, user))
-			if(head)
-				thing.dropInto(loc)
-				return
-			head = thing
-	else if(istype(thing,/obj/item/mech_component/chassis))
-		if(body)
-			to_chat(user, SPAN_WARNING("\The [src] already has an outer chassis installed."))
-			return
-		if(install_component(thing, user))
-			if(body)
-				thing.dropInto(loc)
-				return
-			body = thing
+	// Installing parts. Single arms and legs go on the side aimed at.
+	else if(istype(thing, /obj/item/mech_component))
+		fit_part(thing, user)
 	else
 		return ..()
 	update_icon()
@@ -326,3 +299,158 @@
 	user.put_in_hands(component)
 	playsound(user.loc, 'sounds/items/Deconstruct.ogg', 50, 1)
 	return TRUE
+
+/obj/structure/heavy_vehicle_frame/proc/get_parts()
+	. = list()
+	if(body)
+		. += body
+	if(left_arm)
+		. += left_arm
+	if(right_arm && right_arm != left_arm)
+		. += right_arm
+	if(left_leg)
+		. += left_leg
+	if(right_leg && right_leg != left_leg)
+		. += right_leg
+	if(head)
+		. += head
+
+/obj/structure/heavy_vehicle_frame/proc/get_arm_parts()
+	. = list()
+	if(left_arm)
+		. += left_arm
+	if(right_arm && right_arm != left_arm)
+		. += right_arm
+
+/obj/structure/heavy_vehicle_frame/proc/get_leg_parts()
+	. = list()
+	if(left_leg)
+		. += left_leg
+	if(right_leg && right_leg != left_leg)
+		. += right_leg
+
+/// Forgets every part (after they've been handed on).
+/obj/structure/heavy_vehicle_frame/proc/clear_parts()
+	left_arm = null
+	right_arm = null
+	left_leg = null
+	right_leg = null
+	head = null
+	body = null
+
+/// Forgets one part.
+/obj/structure/heavy_vehicle_frame/proc/release_part(obj/item/mech_component/part)
+	if(part == body)
+		body = null
+	if(part == left_arm)
+		left_arm = null
+	if(part == right_arm)
+		right_arm = null
+	if(part == left_leg)
+		left_leg = null
+	if(part == right_leg)
+		right_leg = null
+	if(part == head)
+		head = null
+	part.side = null
+
+/// Puts `part` in its slot (on `side` for single limbs). Returns FALSE if that slot is taken.
+/obj/structure/heavy_vehicle_frame/proc/take_part(obj/item/mech_component/part, side)
+	if(istype(part, /obj/item/mech_component/chassis))
+		if(body)
+			return FALSE
+		body = part
+	else if(istype(part, /obj/item/mech_component/sensors))
+		if(head)
+			return FALSE
+		head = part
+	else if(istype(part, /obj/item/mech_component/manipulators) || istype(part, /obj/item/mech_component/propulsion))
+		var/is_arm = istype(part, /obj/item/mech_component/manipulators)
+		var/list/free = get_free_sides(is_arm)
+		if(part.paired)
+			if(length(free) < 2)
+				return FALSE
+			part.side = null
+			if(is_arm)
+				left_arm = part
+				right_arm = part
+			else
+				left_leg = part
+				right_leg = part
+		else
+			side = side || (length(free) ? free[1] : null)
+			if(!(side in free))
+				return FALSE
+			part.side = side
+			if(is_arm)
+				if(side == MECH_SIDE_LEFT)
+					left_arm = part
+				else
+					right_arm = part
+			else
+				if(side == MECH_SIDE_LEFT)
+					left_leg = part
+				else
+					right_leg = part
+	else
+		return FALSE
+	part.forceMove(src)
+	return TRUE
+
+/obj/structure/heavy_vehicle_frame/proc/get_free_sides(is_arm)
+	. = list()
+	if(!(is_arm ? left_arm : left_leg))
+		. += MECH_SIDE_LEFT
+	if(!(is_arm ? right_arm : right_leg))
+		. += MECH_SIDE_RIGHT
+
+/// A user fits a part to the frame.
+/obj/structure/heavy_vehicle_frame/proc/fit_part(obj/item/mech_component/part, mob/user)
+	var/side
+	if(istype(part, /obj/item/mech_component/chassis))
+		if(body)
+			to_chat(user, SPAN_WARNING("\The [src] already has an outer chassis installed."))
+			return
+	else if(istype(part, /obj/item/mech_component/sensors))
+		if(head)
+			to_chat(user, SPAN_WARNING("\The [src] already has a sensor array installed."))
+			return
+		if(body && !body.allows_sensors)
+			to_chat(user, SPAN_WARNING("\The [body] has no mount for sensors."))
+			return
+	else if(istype(part, /obj/item/mech_component/manipulators) || istype(part, /obj/item/mech_component/propulsion))
+		var/is_arm = istype(part, /obj/item/mech_component/manipulators)
+		if(is_arm && body && !body.allows_arms)
+			to_chat(user, SPAN_WARNING("\The [body] has its own manipulators built in: it takes no arms."))
+			return
+		var/list/free = get_free_sides(is_arm)
+		if(part.paired ? length(free) < 2 : !length(free))
+			to_chat(user, SPAN_WARNING("\The [src] has no room for \the [part]."))
+			return
+		if(!part.paired)
+			switch(user.zone_sel?.selecting)
+				if(BP_L_ARM, BP_L_HAND, BP_L_LEG, BP_L_FOOT)
+					side = MECH_SIDE_LEFT
+				if(BP_R_ARM, BP_R_HAND, BP_R_LEG, BP_R_FOOT)
+					side = MECH_SIDE_RIGHT
+			if(side && !(side in free))
+				to_chat(user, SPAN_WARNING("\The [src] already has a [side] [is_arm ? "arm" : "leg"]."))
+				return
+			if(!side)
+				side = length(free) == 1 ? free[1] : input(user, "Which side should \the [part] go on?", "Fit part") as null|anything in free
+			if(!side)
+				return
+	else
+		return
+	if(!install_component(part, user))
+		return
+	if(!take_part(part, side))
+		part.dropInto(loc)
+		to_chat(user, SPAN_WARNING("\The [src] has no room for \the [part]."))
+		return
+	// A crawler drops anything it has no mount for.
+	if(part == body)
+		for(var/obj/item/mech_component/other in get_parts())
+			if((!body.allows_arms && istype(other, /obj/item/mech_component/manipulators)) || (!body.allows_sensors && other == head))
+				release_part(other)
+				other.dropInto(loc)

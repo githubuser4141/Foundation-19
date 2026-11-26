@@ -3,12 +3,10 @@
 	desc = "A light and agile exosuit."
 
 /mob/living/exosuit/premade/light/Initialize()
-	if(!arms)
-		arms = new /obj/item/mech_component/manipulators/light(src)
-		arms.color = COLOR_OFF_WHITE
-	if(!legs)
-		legs = new /obj/item/mech_component/propulsion/light(src)
-		legs.color = COLOR_OFF_WHITE
+	if(!left_arm && !right_arm)
+		install_limb_pair(/obj/item/mech_component/manipulators/light, COLOR_OFF_WHITE)
+	if(!left_leg && !right_leg)
+		install_limb_pair(/obj/item/mech_component/propulsion/light, COLOR_OFF_WHITE)
 	if(!head)
 		head = new /obj/item/mech_component/sensors/light(src)
 		head.color = COLOR_OFF_WHITE
@@ -25,30 +23,29 @@
 	install_system(new /obj/item/mech_equipment/light(src), HARDPOINT_HEAD)
 
 /obj/item/mech_component/manipulators/light
-	name = "light arms"
-	exosuit_desc_string = "lightweight, segmented manipulators"
+	name = "light arm"
+	exosuit_desc_string = "a lightweight, segmented manipulator"
 	icon_state = "light_arms"
+	single_state = "light_arms"
 	melee_damage = 10
 	action_delay = 5
-	max_damage = 50
-	power_use = 10
-	desc = "As flexible as they are fragile, these Vey-Med manipulators can follow a pilot's movements in close to real time."
+	max_damage = 25
+	power_use = 5
+	desc = "As flexible as it is fragile, this Vey-Med manipulator can follow a pilot's movements in close to real time. Fits either side of an exosuit."
 
 /obj/item/mech_component/propulsion/light
-	name = "light legs"
-	exosuit_desc_string = "flexible electromechanic legs"
+	name = "light leg"
+	exosuit_desc_string = "a flexible electromechanic leg"
 	icon_state = "light_legs"
 	move_delay = 2
 	turn_delay = 3
-	max_damage = 45
-	power_use = 5
-	desc = "These Odysseus series legs are built from lightweight flexible polymers, making them capable of handling falls from up to 120 meters in 1g environments. Provided that the exosuit lands on its feet."
+	max_damage = 25
+	power_use = 3
+	desc = "This Odysseus series leg is built from lightweight flexible polymers, making it capable of handling falls from up to 120 meters in 1g environments. Provided that the exosuit lands on its feet. Fits either side of an exosuit."
 	max_fall_damage = 0
 	movement_flags = PF_SIDE_STRAFE
-
-/obj/item/mech_component/propulsion/light/handle_vehicle_fall()
-	..()
-	visible_message(SPAN_NOTICE("\The [src] creak as they absorb the impact."))
+	stability = 20
+	footprint = 1
 
 /obj/item/mech_component/sensors/light
 	name = "light sensors"
@@ -68,6 +65,7 @@
 
 /obj/item/mech_component/chassis/light
 	name = "light exosuit chassis"
+	width = 1
 	hatch_descriptor = "canopy"
 	pilot_coverage = 100
 	transparent_cabin =  TRUE

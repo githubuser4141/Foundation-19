@@ -174,18 +174,18 @@
 	req_tech = list(TECH_COMBAT = 2)
 
 /datum/design/item/mechfab/exosuit/combat_arms
-	name = "combat exosuit manipulators"
+	name = "combat exosuit arm"
 	id = "combat_arms"
-	time = 30
-	materials = list(MATERIAL_STEEL = 5000, MATERIAL_TITANIUM = 5000)
+	time = 15
+	materials = list(MATERIAL_STEEL = 2500, MATERIAL_TITANIUM = 2500)
 	build_path = /obj/item/mech_component/manipulators/combat
 	req_tech = list(TECH_COMBAT = 2)
 
 /datum/design/item/mechfab/exosuit/combat_legs
-	name = "combat exosuit motivators"
+	name = "combat exosuit leg"
 	id = "combat_legs"
-	time = 30
-	materials = list(MATERIAL_STEEL = 10000, MATERIAL_TITANIUM = 7500)
+	time = 15
+	materials = list(MATERIAL_STEEL = 5000, MATERIAL_TITANIUM = 3750)
 	build_path = /obj/item/mech_component/propulsion/combat
 	req_tech = list(TECH_COMBAT = 2)
 
@@ -204,18 +204,18 @@
 	materials = list(MATERIAL_STEEL = 25000)
 
 /datum/design/item/mechfab/exosuit/powerloader_arms
-	name = "power loader manipulators"
+	name = "power loader arm"
 	id = "powerloader_arms"
 	build_path = /obj/item/mech_component/manipulators/powerloader
-	time = 30
-	materials = list(MATERIAL_STEEL = 5000)
+	time = 15
+	materials = list(MATERIAL_STEEL = 2500)
 
 /datum/design/item/mechfab/exosuit/powerloader_legs
-	name = "power loader motivators"
+	name = "power loader leg"
 	id = "powerloader_legs"
 	build_path = /obj/item/mech_component/propulsion/powerloader
-	time = 30
-	materials = list(MATERIAL_STEEL = 7500)
+	time = 15
+	materials = list(MATERIAL_STEEL = 3750)
 
 /datum/design/item/mechfab/exosuit/light_head
 	name = "light exosuit sensors"
@@ -234,18 +234,18 @@
 	req_tech = list(TECH_MATERIAL = 1)
 
 /datum/design/item/mechfab/exosuit/light_arms
-	name = "light exosuit manipulators"
+	name = "light exosuit arm"
 	id = "light_arms"
-	time = 20
-	materials = list(MATERIAL_ALUMINIUM = 5000, MATERIAL_PLASTIC = 2500)
+	time = 10
+	materials = list(MATERIAL_ALUMINIUM = 2500, MATERIAL_PLASTIC = 1250)
 	build_path = /obj/item/mech_component/manipulators/light
 	req_tech = list(TECH_MATERIAL = 1)
 
 /datum/design/item/mechfab/exosuit/light_legs
-	name = "light exosuit motivators"
+	name = "light exosuit leg"
 	id = "light_legs"
-	time = 25
-	materials = list(MATERIAL_ALUMINIUM = 7500, MATERIAL_PLASTIC = 2500)
+	time = 12
+	materials = list(MATERIAL_ALUMINIUM = 3750, MATERIAL_PLASTIC = 1250)
 	build_path = /obj/item/mech_component/propulsion/light
 	req_tech = list(TECH_MATERIAL = 1)
 
@@ -265,17 +265,17 @@
 	build_path = /obj/item/mech_component/chassis/heavy
 
 /datum/design/item/mechfab/exosuit/heavy_arms
-	name = "heavy exosuit manipulators"
+	name = "heavy exosuit arm"
 	id = "heavy_arms"
-	time = 35
-	materials = list(MATERIAL_PLASTEEL = 15000, MATERIAL_URANIUM = 2500)
+	time = 17
+	materials = list(MATERIAL_PLASTEEL = 7500, MATERIAL_URANIUM = 1250)
 	build_path = /obj/item/mech_component/manipulators/heavy
 
 /datum/design/item/mechfab/exosuit/heavy_legs
-	name = "heavy exosuit motivators"
+	name = "heavy exosuit leg"
 	id = "heavy_legs"
-	time = 35
-	materials = list(MATERIAL_PLASTEEL = 15000, MATERIAL_URANIUM = 3500)
+	time = 17
+	materials = list(MATERIAL_PLASTEEL = 7500, MATERIAL_URANIUM = 1750)
 	build_path = /obj/item/mech_component/propulsion/heavy
 
 /datum/design/item/mechfab/exosuit/spider
@@ -316,6 +316,22 @@
 	build_path = /obj/item/mech_component/chassis/pod
 	time = 50
 	materials = list(MATERIAL_STEEL = 12500, MATERIAL_ALUMINIUM = 5000)
+
+/datum/design/item/mechfab/exosuit/crawler_torso
+	name = "crawler chassis"
+	id = "crawler_body"
+	build_path = /obj/item/mech_component/chassis/crawler
+	time = 70
+	materials = list(MATERIAL_STEEL = 30000, MATERIAL_PLASTEEL = 15000, MATERIAL_TITANIUM = 10000)
+	req_tech = list(TECH_COMBAT = 3, TECH_MATERIAL = 4)
+
+/datum/design/item/mechfab/exosuit/cubical_torso
+	name = "cubical chassis"
+	id = "cubical_body"
+	build_path = /obj/item/mech_component/chassis/cubical
+	time = 60
+	materials = list(MATERIAL_STEEL = 25000, MATERIAL_PLASTEEL = 10000)
+	req_tech = list(TECH_MATERIAL = 3)
 
 /datum/design/item/robot_upgrade
 	build_type = MECHFAB
@@ -448,6 +464,97 @@
 	req_tech = list(TECH_COMBAT = 4, TECH_MAGNET = 4)
 	build_path = /obj/item/mech_equipment/mounted_system/taser/laser
 
+/datum/design/item/exosuit/weapon/pdw
+	name = "mounted 5.7mm PDW"
+	id = "mech_pdw"
+	materials = list(MATERIAL_STEEL = 15000, MATERIAL_PLASTIC = 2000)
+	req_tech = list(TECH_COMBAT = 2)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/pdw
+
+/datum/design/item/exosuit/weapon/rifle
+	name = "mounted 5.56mm assault rifle"
+	id = "mech_rifle"
+	materials = list(MATERIAL_STEEL = 15000, MATERIAL_PLASTIC = 2000)
+	req_tech = list(TECH_COMBAT = 3)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/rifle
+
+/datum/design/item/exosuit/weapon/machine_gun
+	name = "mounted 7.62mm machine gun"
+	id = "mech_mg"
+	materials = list(MATERIAL_STEEL = 25000, MATERIAL_PLASTIC = 3000)
+	req_tech = list(TECH_COMBAT = 4)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/machine_gun
+
+/datum/design/item/exosuit/weapon/antimateriel
+	name = "mounted anti-materiel rifle"
+	id = "mech_antimateriel"
+	materials = list(MATERIAL_STEEL = 25000, MATERIAL_PLASTEEL = 5000)
+	req_tech = list(TECH_COMBAT = 5, TECH_MATERIAL = 4)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/antimateriel
+
+/datum/design/item/exosuit/weapon/grenade_launcher
+	name = "mounted 40mm grenade launcher"
+	id = "mech_grenade_launcher"
+	materials = list(MATERIAL_STEEL = 20000, MATERIAL_PLASTEEL = 5000)
+	req_tech = list(TECH_COMBAT = 5, TECH_ESOTERIC = 2)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/grenade_launcher
+
+/datum/design/item/exosuit/weapon/crossbow
+	name = "exosuit crossbow"
+	id = "mech_crossbow"
+	materials = list(MATERIAL_STEEL = 15000, MATERIAL_PLASTIC = 2000)
+	req_tech = list(TECH_COMBAT = 2)
+	build_path = /obj/item/mech_equipment/mounted_system/ballistic/crossbow
+
+/datum/design/item/exosuit/weapon/stun_baton
+	name = "\"Compliance\" exosuit stun baton"
+	id = "mech_stun_baton"
+	materials = list(MATERIAL_STEEL = 10000, MATERIAL_PLASTIC = 2000, MATERIAL_GOLD = 500)
+	req_tech = list(TECH_COMBAT = 2, TECH_POWER = 2)
+	build_path = /obj/item/mech_equipment/stun_baton
+
+/datum/design/item/exosuit/ammo
+	req_tech = list(TECH_COMBAT = 2)
+	time = 10
+
+/datum/design/item/exosuit/ammo/AssembleDesignDesc()
+	if(!desc)
+		desc = "Allows for the construction of \a [item_name] to refill exosuit guns."
+
+/datum/design/item/exosuit/ammo/a57
+	name = "5.7mm exosuit ammo box"
+	id = "mech_ammo_57"
+	materials = list(MATERIAL_STEEL = 6000)
+	build_path = /obj/item/mech_ammo_box/a57
+
+/datum/design/item/exosuit/ammo/a556
+	name = "5.56mm exosuit ammo box"
+	id = "mech_ammo_556"
+	materials = list(MATERIAL_STEEL = 6000)
+	req_tech = list(TECH_COMBAT = 3)
+	build_path = /obj/item/mech_ammo_box/a556
+
+/datum/design/item/exosuit/ammo/a762
+	name = "7.62mm exosuit ammo box"
+	id = "mech_ammo_762"
+	materials = list(MATERIAL_STEEL = 10000)
+	req_tech = list(TECH_COMBAT = 4)
+	build_path = /obj/item/mech_ammo_box/a762
+
+/datum/design/item/exosuit/ammo/antimateriel
+	name = "anti-materiel exosuit ammo box"
+	id = "mech_ammo_antimateriel"
+	materials = list(MATERIAL_STEEL = 8000)
+	req_tech = list(TECH_COMBAT = 5)
+	build_path = /obj/item/mech_ammo_box/antimateriel
+
+/datum/design/item/exosuit/ammo/grenade_40mm
+	name = "40mm grenade crate"
+	id = "mech_ammo_40mm"
+	materials = list(MATERIAL_STEEL = 8000, MATERIAL_PLASTIC = 2000)
+	req_tech = list(TECH_COMBAT = 5, TECH_ESOTERIC = 2)
+	build_path = /obj/item/mech_ammo_box/grenade_40mm
+
 /datum/design/item/exosuit/weapon/machete
 	name = "Mechete"
 	id = "mech_machete"
@@ -512,6 +619,11 @@
 	materials = list(MATERIAL_STEEL = 10000, MATERIAL_PLASTEEL = 10000)
 	req_tech = list(TECH_MATERIAL = 3)
 	build_path = /obj/item/mech_equipment/ballistic_shield
+
+/datum/design/item/exosuit/mechshields/ballistic/folding
+	name = "exosuit folding ballistic shield"
+	id = "mech_shield_folding"
+	build_path = /obj/item/mech_equipment/ballistic_shield/folding
 
 /datum/design/item/exosuit/ionjets
 	name = "exosuit manouvering unit"

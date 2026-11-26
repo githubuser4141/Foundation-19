@@ -39,9 +39,12 @@
 	var/list/pilots
 	var/list/pilot_overlays
 
-	// Visible external components. Not strictly accurately named for non-humanoid machines (submarines) but w/e
-	var/obj/item/mech_component/manipulators/arms
-	var/obj/item/mech_component/propulsion/legs
+	// Visible external components. Arms and legs go on a left and a right side; a pair (quadlegs,
+	// tracks, built-in claws) is in both.
+	var/obj/item/mech_component/manipulators/left_arm
+	var/obj/item/mech_component/manipulators/right_arm
+	var/obj/item/mech_component/propulsion/left_leg
+	var/obj/item/mech_component/propulsion/right_leg
 	var/obj/item/mech_component/sensors/head
 	var/obj/item/mech_component/chassis/body
 
@@ -86,7 +89,7 @@
 	return TRUE
 
 /mob/living/exosuit/is_flooded(lying_mob, absolute)
-	. = (body && body.pilot_coverage >= 100 && hatch_closed) ? FALSE : ..()
+	. = (body && body.is_enclosed() && hatch_closed) ? FALSE : ..()
 
 /mob/living/exosuit/Initialize(mapload, obj/structure/heavy_vehicle_frame/source_frame)
 	. = ..()
@@ -101,37 +104,25 @@
 	if(source_frame)
 		if(source_frame.set_name)
 			name = source_frame.set_name
-		if(source_frame.arms)
-			source_frame.arms.forceMove(src)
-			arms = source_frame.arms
-		if(source_frame.legs)
-			source_frame.legs.forceMove(src)
-			legs = source_frame.legs
-		if(source_frame.head)
-			source_frame.head.forceMove(src)
-			head = source_frame.head
 		if(source_frame.body)
-			source_frame.body.forceMove(src)
-			body = source_frame.body
+			install_part(source_frame.body)
+		for(var/obj/item/mech_component/part in source_frame.get_parts())
+			if(part != source_frame.body)
+				install_part(part, side = part.side)
+		source_frame.clear_parts()
 		if(source_frame.material)
 			material = source_frame.material
+	else if(body && body.integrated_arms_type && !left_arm && !right_arm)
+		install_part(new body.integrated_arms_type(src), prebuild = TRUE)
 
 	updatehealth()
 
 	// Generate hardpoint list.
-	var/list/component_descriptions
-	for(var/obj/item/mech_component/comp in list(arms, legs, head, body))
-		if(comp.exosuit_desc_string)
-			LAZYADD(component_descriptions, comp.exosuit_desc_string)
-		if(LAZYLEN(comp.has_hardpoints))
-			for(var/hardpoint in comp.has_hardpoints)
-				hardpoints[hardpoint] = null
+	refresh_hardpoints(FALSE)
+	update_exosuit_desc()
 
-	if(head && head.radio)
-		radio = new(src)
-
-	if(LAZYLEN(component_descriptions))
-		desc = "[desc] It has been built with [english_list(component_descriptions)]."
+	// The radio only works while the sensors' radio does; see Life().
+	radio = new(src)
 
 	// Create HUD.
 	InitializeHud()
@@ -165,10 +156,14 @@
 	hardpoints.Cut()
 
 	QDEL_NULL(access_card)
-	QDEL_NULL(arms)
-	QDEL_NULL(legs)
-	QDEL_NULL(head)
-	QDEL_NULL(body)
+	for(var/obj/item/mech_component/part in get_parts())
+		qdel(part)
+	left_arm = null
+	right_arm = null
+	left_leg = null
+	right_leg = null
+	head = null
+	body = null
 
 	for(var/hardpoint in hardpoint_hud_elements)
 		var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[hardpoint]
@@ -193,17 +188,17 @@
 	else
 		to_chat(user, "It has no visible hardpoints.")
 
-	for(var/obj/item/mech_component/thing in list(arms, legs, head, body))
-		if(!thing)
-			continue
-
+	to_chat(user, "Its hull is [get_hull_damage_string()].")
+	for(var/obj/item/mech_component/thing in get_parts())
 		var/damage_string = thing.get_damage_string()
-		to_chat(user, "Its [thing.name] [thing.gender == PLURAL ? "are" : "is"] [damage_string].")
+		to_chat(user, "Its [thing.get_side_name()] [thing.gender == PLURAL ? "are" : "is"] [damage_string].")
+	for(var/missing in get_missing_part_names())
+		to_chat(user, SPAN_WARNING("It has no [missing]."))
 
 	to_chat(user, "It menaces with reinforcements of [material].")
 
 /mob/living/exosuit/return_air()
-	return (body && body.pilot_coverage >= 100 && hatch_closed && body.cockpit) ? body.cockpit : loc.return_air()
+	return (body && body.is_enclosed() && hatch_closed && body.cockpit) ? body.cockpit : loc.return_air()
 
 /mob/living/exosuit/GetIdCard()
 	return access_card

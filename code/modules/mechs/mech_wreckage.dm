@@ -12,8 +12,11 @@
 	if(exosuit)
 		name = "wreckage of \the [exosuit.name]"
 		if(!gibbed)
-			for(var/obj/item/thing in list(exosuit.arms, exosuit.legs, exosuit.head, exosuit.body))
-				if(thing && prob(40))
+			for(var/obj/item/mech_component/thing in exosuit.get_parts())
+				if(thing.integrated)
+					continue
+				if(prob(40))
+					thing.side = null
 					thing.forceMove(src)
 			for(var/hardpoint in exosuit.hardpoints)
 				if(exosuit.hardpoints[hardpoint] && prob(40))

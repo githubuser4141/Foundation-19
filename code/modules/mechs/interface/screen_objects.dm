@@ -71,9 +71,13 @@
 		maptext = ""
 		return
 
-	maptext =  SPAN_STYLE("font-family: 'Small Fonts'; -dm-text-outline: 1 black; font-size: 7px;", "[holding.get_hardpoint_maptext()]")
+	var/readout = holding.get_hardpoint_maptext()
+	// Shoulder guns show where they're aimed.
+	if((hardpoint_tag in list(HARDPOINT_LEFT_SHOULDER, HARDPOINT_RIGHT_SHOULDER)) && owner.uses_fixed_aim(holding))
+		readout = "[readout] [owner.get_aim_text(hardpoint_tag)]"
+	maptext =  SPAN_STYLE("font-family: 'Small Fonts'; -dm-text-outline: 1 black; font-size: 7px;", "[readout]")
 
-	var/ui_damage = (!owner.body.diagnostics || !owner.body.diagnostics.is_functional() || ((owner.emp_damage>EMP_GUI_DISRUPT) && prob(owner.emp_damage)))
+	var/ui_damage = (!owner.body?.diagnostics || !owner.body.diagnostics.is_functional() || ((owner.emp_damage>EMP_GUI_DISRUPT) && prob(owner.emp_damage)))
 
 	var/value = holding.get_hardpoint_status_value()
 	if(isnull(value))
@@ -141,13 +145,19 @@
 		if(istype(holding, /obj/item/mech_equipment))
 			var/obj/item/mech_equipment/cast = holding
 			if(!(cast.equipment_flags & ME_BYPASS_INTERFACE))
-				to_chat(usr, SPAN_WARNING("Error: Hardpoint interface disabled while [owner.body.hatch_descriptor] is open."))
+				to_chat(usr, SPAN_WARNING("Error: Hardpoint interface disabled while [owner.get_hatch_name()] is open."))
 				return FALSE
 		else
-			to_chat(usr, SPAN_WARNING("Error: Hardpoint interface disabled while [owner.body.hatch_descriptor] is open."))
+			to_chat(usr, SPAN_WARNING("Error: Hardpoint interface disabled while [owner.get_hatch_name()] is open."))
 			return FALSE
 
 	var/modifiers = params2list(params)
+	if(is_hand_hardpoint(hardpoint_tag) && !modifiers["ctrl"])
+		if(modifiers["right"])
+			owner.use_hand_control(hardpoint_tag, usr)
+		else
+			owner.set_hand_armed(hardpoint_tag, !owner.armed_hands[hardpoint_tag], usr)
+		return TRUE
 	if(modifiers["ctrl"])
 		if(owner.hardpoints_locked)
 			to_chat(usr, SPAN_WARNING("Hardpoint ejection system is locked."))
@@ -285,7 +295,7 @@
 		to_chat(usr, SPAN_WARNING("You cannot lock the hatch while it is open."))
 		return
 	owner.hatch_locked = ..()
-	to_chat(usr, SPAN_NOTICE("The [owner.body.hatch_descriptor] is [owner.hatch_locked ? "now" : "no longer" ] locked."))
+	to_chat(usr, SPAN_NOTICE("The [owner.get_hatch_name()] is [owner.hatch_locked ? "now" : "no longer" ] locked."))
 	playsound(src.loc, 'sounds/mecha/mech_lock_toggle.ogg', 50, 1, -6)
 
 /atom/movable/screen/exosuit/toggle/hatch_open
@@ -300,8 +310,11 @@
 	if(owner.hatch_locked && owner.hatch_closed)
 		to_chat(usr, SPAN_WARNING("You cannot open the hatch while it is locked."))
 		return
+	if(!owner.hatch_closed && owner.body && !owner.body.has_hatch)
+		to_chat(usr, SPAN_WARNING("\The [owner.body] has no hatch to close."))
+		return
 	owner.hatch_closed = ..()
-	to_chat(usr, SPAN_NOTICE("The [owner.body.hatch_descriptor] is now [owner.hatch_closed ? "closed" : "open" ]."))
+	to_chat(usr, SPAN_NOTICE("The [owner.get_hatch_name()] is now [owner.hatch_closed ? "closed" : "open" ]."))
 	owner.update_icon()
 	playsound(src.loc, 'sounds/mecha/mech_hatch_toggle.ogg', 50, 1, -6)
 
@@ -326,9 +339,9 @@
 			usr.setClickCooldown(0.2 SECONDS)
 			to_chat(usr, SPAN_NOTICE("The diagnostics panel blinks several times as it updates:"))
 			playsound(owner.loc,'sounds/effects/scanbeep.ogg',30,0)
-			for(var/obj/item/mech_component/MC in list(owner.arms, owner.legs, owner.body, owner.head))
-				if(MC)
-					MC.return_diagnostics(usr)
+			to_chat(usr, SPAN_NOTICE("Hull Integrity: <b>[round(100 * max(0, owner.health) / max(1, owner.maxHealth))]%</b>"))
+			for(var/obj/item/mech_component/MC in owner.get_parts())
+				MC.return_diagnostics(usr)
 
 //Controls if cameras set the vision flags
 /atom/movable/screen/exosuit/toggle/camera
@@ -353,7 +366,7 @@
 	to_chat(usr, SPAN_NOTICE("[owner.head.name] advanced sensor mode is [owner.head.active_sensors ? "now" : "no longer" ] active."))
 
 /atom/movable/screen/exosuit/toggle/camera/on_update_icon()
-	toggled = owner.head.active_sensors
+	toggled = owner.head?.active_sensors
 	. = ..()
 
 // Controls strafing mode on the mech
@@ -364,7 +377,7 @@
 	maptext_y = 12
 
 /atom/movable/screen/exosuit/toggle/strafe/toggled() // Prevents exosuits from strafing when EMP'd enough
-	if(!(owner.legs.movement_flags & PF_OMNI_STRAFE))
+	if(!(owner.get_leg_movement_flags() & PF_OMNI_STRAFE))
 		to_chat(usr, SPAN_WARNING("Error: This propulsion system doesn't support synchronization!"))
 		return
 	if(owner.emp_damage >= EMP_MOVE_DISRUPT)
@@ -378,7 +391,7 @@
 	playsound(src,'sounds/mecha/lever.ogg', 40, 1)
 
 /atom/movable/screen/exosuit/toggle/strafe/on_update_icon()
-	if(!(owner?.legs?.movement_flags & PF_OMNI_STRAFE))
+	if(!(owner?.get_leg_movement_flags() & PF_OMNI_STRAFE))
 		maptext = MECH_UI_STYLE("------")
 	else
 		maptext = initial(maptext)

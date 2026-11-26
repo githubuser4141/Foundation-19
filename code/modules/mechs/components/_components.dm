@@ -17,6 +17,19 @@
 	var/power_use = 0
 	matter = list(MATERIAL_STEEL = 15000, MATERIAL_PLASTIC = 1000, MATERIAL_OSMIUM = 500)
 	dir = SOUTH
+	/// Arms and legs: TRUE for a pair (or two-in-one legs like quadlegs and tracks), which fills both
+	/// sides of the exosuit. FALSE for a single arm or leg, which fills one side.
+	var/paired = TRUE
+	/// Single arms and legs: the side it's fitted on (MECH_SIDE_*), or null when not fitted.
+	var/side
+	/// Damage taken while already wrecked. Enough of it blows the part off (MECH_LIMB_SEVER_FRACTION).
+	var/sever_damage = 0
+	/// Built into the chassis: can't be taken off, shot off or salvaged; goes with the chassis.
+	var/integrated = FALSE
+	/// State drawn on an exosuit, if it isn't icon_state.
+	var/on_mech_state
+	/// Whether the part was wrecked at the last health update, to spot the change.
+	var/wrecked_last_update = FALSE
 
 /obj/item/mech_component/set_color(new_colour)
 	var/last_colour = color
@@ -42,6 +55,23 @@
 /obj/item/mech_component/proc/show_missing_parts(mob/user)
 	return
 
+/// Hardpoints this part gives the exosuit as currently fitted.
+/obj/item/mech_component/proc/get_hardpoints()
+	return has_hardpoints
+
+/// TRUE if the part is too damaged to work.
+/obj/item/mech_component/proc/is_wrecked()
+	return total_damage >= max_damage
+
+/// The exosuit this part is fitted to, or null.
+/obj/item/mech_component/proc/get_owner()
+	var/mob/living/exosuit/E = loc
+	return istype(E) ? E : null
+
+/// Name with its side, for messages: "left light arm".
+/obj/item/mech_component/proc/get_side_name()
+	return side ? "[side] [name]" : "[name]"
+
 /obj/item/mech_component/proc/prebuild()
 	return
 
@@ -55,11 +85,17 @@
 	if(total_damage > max_damage) total_damage = max_damage
 	var/prev_state = damage_state
 	damage_state = Clamp(round((total_damage/max_damage) * 4), MECH_COMPONENT_DAMAGE_UNDAMAGED, MECH_COMPONENT_DAMAGE_DAMAGED_TOTAL)
+	if(!is_wrecked())
+		sever_damage = 0 // Repaired: no longer hanging on by a thread.
 	if(damage_state > prev_state)
 		if(damage_state == MECH_COMPONENT_DAMAGE_DAMAGED_BAD)
 			playsound(src.loc, 'sounds/mecha/internaldmgalarm.ogg', 40, 1)
 		if(damage_state == MECH_COMPONENT_DAMAGE_DAMAGED_TOTAL)
 			playsound(src.loc, 'sounds/mecha/critdestr.ogg', 50)
+	var/was_wrecked = wrecked_last_update
+	wrecked_last_update = is_wrecked()
+	if(damage_state != prev_state || was_wrecked != wrecked_last_update)
+		get_owner()?.part_state_changed(src, prev_state, was_wrecked)
 
 /obj/item/mech_component/proc/ready_to_install()
 	return 1

@@ -3,12 +3,10 @@
 	desc = "A heavily armored combat exosuit."
 
 /mob/living/exosuit/premade/heavy/Initialize()
-	if(!arms)
-		arms = new /obj/item/mech_component/manipulators/heavy(src)
-		arms.color = COLOR_TITANIUM
-	if(!legs)
-		legs = new /obj/item/mech_component/propulsion/heavy(src)
-		legs.color = COLOR_TITANIUM
+	if(!left_arm && !right_arm)
+		install_limb_pair(/obj/item/mech_component/manipulators/heavy, COLOR_TITANIUM)
+	if(!left_leg && !right_leg)
+		install_limb_pair(/obj/item/mech_component/propulsion/heavy, COLOR_TITANIUM)
 	if(!head)
 		head = new /obj/item/mech_component/sensors/heavy(src)
 		head.color = COLOR_TITANIUM
@@ -25,24 +23,27 @@
 	install_system(new /obj/item/mech_equipment/shields(src), HARDPOINT_BACK)
 
 /obj/item/mech_component/manipulators/heavy
-	name = "heavy arms"
-	exosuit_desc_string = "super-heavy reinforced manipulators"
+	name = "heavy arm"
+	exosuit_desc_string = "a super-heavy reinforced manipulator"
 	icon_state = "heavy_arms"
-	desc = "Designed to function where any other piece of equipment would have long fallen apart, the Hephaestus Superheavy Lifter series can take a beating and excel at delivering it."
+	single_state = "heavy_arms"
+	desc = "Designed to function where any other piece of equipment would have long fallen apart, the Hephaestus Superheavy Lifter series can take a beating and excel at delivering it. Fits either side of an exosuit."
 	melee_damage = 50
 	action_delay = 15
-	max_damage = 200
-	power_use = 60
+	max_damage = 100
+	power_use = 30
 
 /obj/item/mech_component/propulsion/heavy
-	name = "heavy legs"
-	exosuit_desc_string = "heavy hydraulic legs"
-	desc = "Oversized actuators struggle to move these armoured legs. "
+	name = "heavy leg"
+	exosuit_desc_string = "a heavy hydraulic leg"
+	desc = "Oversized actuators struggle to move this armoured leg. Fits either side of an exosuit."
 	icon_state = "heavy_legs"
 	move_delay = 5
 	turn_delay = 5
-	max_damage = 250
-	power_use = 100
+	max_damage = 125
+	power_use = 50
+	stability = 60
+	footprint = 2
 
 /obj/item/mech_component/sensors/heavy
 	name = "heavy sensors"
@@ -59,6 +60,7 @@
 
 /obj/item/mech_component/chassis/heavy
 	name = "reinforced exosuit chassis"
+	width = 3
 	hatch_descriptor = "hatch"
 	desc = "The HI-Koloss chassis is a veritable juggernaut, capable of protecting a pilot even in the most hostile of environments. It handles like a battlecruiser, however."
 	pilot_coverage = 100
@@ -75,10 +77,10 @@
 
 /mob/living/exosuit/premade/heavy/merc/Initialize()
 	. = ..()
-	if(arms)
-		arms.color = COLOR_RED
-	if(legs)
-		legs.color = COLOR_RED
+	for(var/obj/item/mech_component/part in get_arm_parts())
+		part.color = COLOR_RED
+	for(var/obj/item/mech_component/part in get_leg_parts())
+		part.color = COLOR_RED
 	if(head)
 		head.color = COLOR_RED
 	if(body)

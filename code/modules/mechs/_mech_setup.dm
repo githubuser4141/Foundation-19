@@ -46,3 +46,27 @@ GLOBAL_LIST_INIT(mech_weapon_overlays, icon_states('icons/mecha/mech_weapon_over
 #define MECH_POWER_OFF 0
 #define MECH_POWER_TRANSITION 1
 #define MECH_POWER_ON 2
+
+// Sides of an exosuit, for single arms and legs.
+#define MECH_SIDE_LEFT "left"
+#define MECH_SIDE_RIGHT "right"
+
+/// Extra part sprites: single arms, wrecked parts, Eris chassis, pilot masks.
+#define MECH_PARTS_EXTRA_ICON 'icons/mecha/mech_parts_extra.dmi'
+
+/// Hits on a wrecked arm, leg or head add up; at this fraction of its max damage it's blown off.
+#define MECH_LIMB_SEVER_FRACTION 0.5
+
+// Sides an exosuit can topple onto, relative to the way it faces.
+#define MECH_FLIP_FRONT "front"
+#define MECH_FLIP_BACK "back"
+#define MECH_FLIP_LEFT "left side"
+#define MECH_FLIP_RIGHT "right side"
+
+/// Highest chance (percent) that an exosuit's stability stops it toppling.
+#define MECH_MAX_STABILITY 95
+/// Stability gained or lost per point of difference between leg footprint and chassis width.
+#define MECH_STABILITY_PER_WIDTH 15
+
+/// Every combat-relevant hardpoint, in HUD display order.
+#define ALL_MECH_HARDPOINTS list(HARDPOINT_LEFT_HAND, HARDPOINT_RIGHT_HAND, HARDPOINT_LEFT_SHOULDER, HARDPOINT_RIGHT_SHOULDER, HARDPOINT_BACK, HARDPOINT_HEAD)

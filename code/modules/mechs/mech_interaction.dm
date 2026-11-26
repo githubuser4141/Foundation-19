@@ -34,6 +34,10 @@
 	if(!(user in pilots) && user != src)
 		return FALSE
 
+	// Holding the trigger: dragging moves the aim.
+	if(autofire_drag(user, over_object))
+		return TRUE
+
 	//This is handled at active module level really, it is the one who has to know if it's supposed to act
 	if(selected_system)
 		return selected_system.MouseDragInteraction(src_object, over_object, src_location, over_location, src_control, over_control, params, user)
@@ -62,7 +66,8 @@
 		return max(shared_living_nano_distance(src_object), .) //Either visible to mech(outside) or visible to user (inside)
 
 
-/mob/living/exosuit/ClickOn(atom/A, params, mob/user)
+/// The exosuit's own click handling, after mech_controls.dm has routed the click by mouse button.
+/mob/living/exosuit/proc/handle_click(atom/A, params, mob/user)
 
 	if(!user || incapacitated() || user.incapacitated())
 		return
@@ -90,21 +95,42 @@
 	if(!canClick())
 		return
 
+	// The button coming up at the end of an automatic burst.
+	if(world.time <= autofire_swallow_until)
+		return
+
+	// Shoulder weapons fire along their set aim, not at the cursor.
+	var/fixed_aim = FALSE
+	if(uses_fixed_aim(selected_system) && A.loc != src && !istype(A, /obj/item/mech_equipment))
+		var/turf/aim = get_aim_target(selected_hardpoint)
+		if(aim)
+			A = aim
+			adj = A.Adjacent(src)
+			fixed_aim = TRUE
+
 	// Are we facing the target?
-	if(A.loc != src && !(get_dir(src, A) & dir))
+	if(!fixed_aim && A.loc != src && !(get_dir(src, A) & dir))
 		return
 
-	if(!arms)
-		to_chat(user, SPAN_WARNING("\The [src] has no manipulators!"))
-		setClickCooldown(3)
+	// Which arm does the work: the one holding the selected hand hardpoint, or the best one for a
+	// punch. Shoulder, back and head systems need no arm at all.
+	var/obj/item/mech_component/manipulators/using_arm = get_click_arm()
+	var/needs_arm = !selected_system || (selected_hardpoint in list(HARDPOINT_LEFT_HAND, HARDPOINT_RIGHT_HAND))
+	if(flipped && !is_weapon_system(selected_system))
+		to_chat(user, SPAN_WARNING("The arms are pinned while \the [src] is down! Only its weapons still work."))
+		setClickCooldown(5)
 		return
-
-	if(!arms.motivator || !arms.motivator.is_functional())
-		to_chat(user, SPAN_WARNING("Your motivators are damaged! You can't use your manipulators!"))
-		setClickCooldown(15)
+	if(needs_arm && !using_arm)
+		if(!length(get_arm_parts()))
+			to_chat(user, SPAN_WARNING("\The [src] has no manipulators!"))
+		else if(selected_system)
+			to_chat(user, SPAN_WARNING("The arm holding \the [selected_system] is not responding!"))
+		else
+			to_chat(user, SPAN_WARNING("Your motivators are damaged! You can't use your manipulators!"))
+		setClickCooldown(using_arm ? 3 : 15)
 		return
 	if(selected_system && !(selected_system.equipment_flags & ME_ARM_INDEPENDENT))
-		if(!get_cell(FALSE, ME_ANY_POWER)?.checked_use(arms.power_use * CELLRATE))
+		if(!get_cell(FALSE, ME_ANY_POWER)?.checked_use((using_arm ? using_arm.power_use : 0) * CELLRATE))
 			to_chat(user, power == MECH_POWER_ON ? SPAN_WARNING("Error: Power levels insufficient.") :  SPAN_WARNING("\The [src] is powered off."))
 			return
 
@@ -188,7 +214,7 @@
 			if(!isnull(selected_system))
 				ME = selected_system
 				extra_delay = ME.equipment_delay
-			setClickCooldown(arms ? arms.action_delay + extra_delay : 15 + extra_delay)
+			setClickCooldown(using_arm ? using_arm.action_delay + extra_delay : 15 + extra_delay)
 			if(system_moved)
 				temp_system.forceMove(selected_system)
 			return
@@ -196,10 +222,27 @@
 	if(A == src)
 		setClickCooldown(5)
 		return attack_self(user)
-	else if(adj)
-		setClickCooldown(arms ? arms.action_delay : 15)
-		return A.attack_generic(src, arms.melee_damage, "attacked")
+	else if(adj && using_arm)
+		INVOKE_ASYNC(src, PROC_REF(wind_up_punch), user, A, using_arm)
+		return
 	return
+
+/// The arm a click works through: the arm holding the selected hand hardpoint, or for a punch the
+/// best working arm. Null if that arm doesn't work.
+/mob/living/exosuit/proc/get_click_arm()
+	if(selected_hardpoint in list(HARDPOINT_LEFT_HAND, HARDPOINT_RIGHT_HAND))
+		var/obj/item/mech_component/manipulators/arm = get_arm_for_hand(selected_hardpoint)
+		return arm?.is_functional() ? arm : null
+	if(selected_system)
+		return get_best_arm()
+	// A punch: the arm the melee setting picks.
+	return get_punching_arm()
+
+/// TRUE if `system` is a weapon, which still works while the exosuit is down.
+/mob/living/exosuit/proc/is_weapon_system(obj/item/mech_equipment/system)
+	if(!istype(system))
+		return FALSE
+	return istype(system.get_effective_obj(), /obj/item/gun) || (MECH_SOFTWARE_WEAPONS in system.restricted_software)
 
 /mob/living/exosuit/proc/set_hardpoint(hardpoint_tag)
 	clear_selected_hardpoint()
@@ -228,11 +271,17 @@
 		return FALSE
 	if(!user.Adjacent(src))
 		return FALSE
+	if(!body)
+		to_chat(user, SPAN_WARNING("\The [src] has no cockpit to climb into."))
+		return FALSE
+	if(flipped)
+		to_chat(user, SPAN_WARNING("You can't climb into \the [src] while it's lying on its [flipped]."))
+		return FALSE
 	if(hatch_locked)
-		to_chat(user, SPAN_WARNING("The [body.hatch_descriptor] is locked."))
+		to_chat(user, SPAN_WARNING("The [get_hatch_name()] is locked."))
 		return FALSE
 	if(hatch_closed)
-		to_chat(user, SPAN_WARNING("The [body.hatch_descriptor] is closed."))
+		to_chat(user, SPAN_WARNING("The [get_hatch_name()] is closed."))
 		return FALSE
 	if(LAZYLEN(pilots) >= LAZYLEN(body.pilot_positions))
 		to_chat(user, SPAN_WARNING("\The [src] is occupied to capacity."))
@@ -270,13 +319,16 @@
 			access_card.access |= pilot.GetAccess()
 			to_chat(pilot, SPAN_NOTICE("Security access permissions synchronized."))
 
-/mob/living/exosuit/proc/eject(mob/user, silent)
+/mob/living/exosuit/proc/eject(mob/user, silent, force)
 	if(!user || !(user in src.contents))
+		return
+	// Out of a toppled exosuit takes a struggle, unless it's being thrown out.
+	if(flipped && !force && !climb_out_toppled(user))
 		return
 	if(hatch_closed)
 		if(hatch_locked)
 			if(!silent)
-				to_chat(user, SPAN_WARNING("The [body.hatch_descriptor] is locked."))
+				to_chat(user, SPAN_WARNING("The [get_hatch_name()] is locked."))
 			return
 		hud_open.toggled()
 		if(!silent)
@@ -297,6 +349,7 @@
 		LAZYREMOVE(pilots, user)
 		UNSETEMPTY(pilots)
 		update_pilots()
+		pilot_left(user)
 	var/mob/living/carbon/human/man = user
 	man.check_fov()
 	return 1
@@ -325,12 +378,23 @@
 		to_chat(user, SPAN_WARNING("\The [thing] could not be installed in that hardpoint."))
 		return
 
+	else if(user.a_intent != I_HURT && istype(thing, /obj/item/mech_component))
+		try_install_part_from(thing, user)
+		return
+
+	else if(istype(thing, /obj/item/mech_ammo_box))
+		try_load_ammo(thing, user)
+		return
+
+	else if(user.a_intent != I_HURT && istype(thing, /obj/item/stack/material) && try_load_bolts(thing, user))
+		return
+
 	else if(istype(thing, /obj/item/device/kit/paint))
 		user.visible_message(SPAN_NOTICE("\The [user] opens \the [thing] and spends some quality time customising \the [src]."))
 		var/obj/item/device/kit/paint/P = thing
 		SetName(P.new_name)
 		desc = P.new_desc
-		for(var/obj/item/mech_component/comp in list(arms, legs, head, body))
+		for(var/obj/item/mech_component/comp in get_parts())
 			comp.decal = P.new_icon
 		if(P.new_icon_file)
 			icon = P.new_icon_file
@@ -379,26 +443,44 @@
 				dismantle()
 				return
 			else if(isWelder(thing))
-				if(!getBruteLoss())
-					return
 				var/list/damaged_parts = list()
-				for(var/obj/item/mech_component/MC in list(arms, legs, body, head))
-					if(MC && MC.brute_damage)
-						damaged_parts += MC
-				var/obj/item/mech_component/to_fix = input(user,"Which component would you like to fix") as null|anything in damaged_parts
-				if(CanPhysicallyInteract(user) && !QDELETED(to_fix) && (to_fix in src) && to_fix.brute_damage)
-					to_fix.repair_brute_generic(thing, user)
+				if(hull_brute)
+					damaged_parts["hull"] = "hull"
+				for(var/obj/item/mech_component/MC in get_parts())
+					if(MC.brute_damage)
+						damaged_parts[MC.get_side_name()] = MC
+				if(!length(damaged_parts))
+					return
+				var/picked = input(user,"Which component would you like to fix") as null|anything in damaged_parts
+				var/to_fix = damaged_parts[picked]
+				if(!to_fix || !CanPhysicallyInteract(user))
+					return
+				if(to_fix == "hull")
+					repair_hull_generic(thing, user, BRUTE)
+					return
+				var/obj/item/mech_component/part = to_fix
+				if(!QDELETED(part) && (part in get_parts()) && part.brute_damage)
+					part.repair_brute_generic(thing, user)
 				return
 			else if(isCoil(thing))
-				if(!getFireLoss())
-					return
 				var/list/damaged_parts = list()
-				for(var/obj/item/mech_component/MC in list(arms, legs, body, head))
-					if(MC && MC.burn_damage)
-						damaged_parts += MC
-				var/obj/item/mech_component/to_fix = input(user,"Which component would you like to fix") as null|anything in damaged_parts
-				if(CanPhysicallyInteract(user) && !QDELETED(to_fix) && (to_fix in src) && to_fix.burn_damage)
-					to_fix.repair_burn_generic(thing, user)
+				if(hull_burn)
+					damaged_parts["hull"] = "hull"
+				for(var/obj/item/mech_component/MC in get_parts())
+					if(MC.burn_damage)
+						damaged_parts[MC.get_side_name()] = MC
+				if(!length(damaged_parts))
+					return
+				var/picked = input(user,"Which component would you like to fix") as null|anything in damaged_parts
+				var/to_fix = damaged_parts[picked]
+				if(!to_fix || !CanPhysicallyInteract(user))
+					return
+				if(to_fix == "hull")
+					repair_hull_generic(thing, user, BURN)
+					return
+				var/obj/item/mech_component/part = to_fix
+				if(!QDELETED(part) && (part in get_parts()) && part.burn_damage)
+					part.repair_burn_generic(thing, user)
 				return
 			else if(isScrewdriver(thing))
 				if(!maintenance_protocols)
@@ -444,21 +526,27 @@
 				return
 
 			else if(isCrowbar(thing))
+				if(flipped)
+					crowbar_upright(user, thing)
+					return
+				if(!hatch_locked && maintenance_protocols)
+					try_remove_part(user)
+					return
 				if(!hatch_locked)
 					to_chat(user, SPAN_NOTICE("The cockpit isn't locked. There is no need for this."))
 					return
 				if(!body) //Error
 					return
 				var/delay = min(50 * user.skill_delay_mult(SKILL_DEVICES), 50 * user.skill_delay_mult(SKILL_HAULING))
-				visible_message(SPAN_NOTICE("\The [user] starts forcing the \the [src]'s emergency [body.hatch_descriptor] release using \the [thing]."))
+				visible_message(SPAN_NOTICE("\The [user] starts forcing the \the [src]'s emergency [get_hatch_name()] release using \the [thing]."))
 				if(!do_after(user, delay, src))
 					return
-				visible_message(SPAN_NOTICE("\The [user] forces \the [src]'s [body.hatch_descriptor] open using the \the [thing]."))
+				visible_message(SPAN_NOTICE("\The [user] forces \the [src]'s [get_hatch_name()] open using the \the [thing]."))
 				playsound(user.loc, 'sounds/machines/bolts_up.ogg', 25, 1)
 				hatch_locked = FALSE
 				hatch_closed = FALSE
 				for(var/mob/pilot in pilots)
-					eject(pilot, silent = 1)
+					eject(pilot, silent = 1, force = TRUE)
 				hud_open.queue_icon_update()
 				queue_icon_update()
 				return
@@ -479,9 +567,9 @@
 				return
 			else if(istype(thing, /obj/item/device/robotanalyzer))
 				to_chat(user, SPAN_NOTICE("Diagnostic Report for \the [src]:"))
-				for(var/obj/item/mech_component/MC in list(arms, legs, body, head))
-					if(MC)
-						MC.return_diagnostics(user)
+				to_chat(user, SPAN_NOTICE("Hull Integrity: <b>[round(100 * max(0, health) / max(1, maxHealth))]%</b>"))
+				for(var/obj/item/mech_component/MC in get_parts())
+					MC.return_diagnostics(user)
 				return
 	return ..()
 
@@ -495,7 +583,7 @@
 			user.visible_message(SPAN_DANGER("\The [user] is trying to pull \the [pilot] out of \the [src]!"))
 			if(do_after(user, 3 SECONDS, bonus_percentage = 25) && user.Adjacent(src) && (pilot in pilots) && !hatch_closed)
 				user.visible_message(SPAN_DANGER("\The [user] drags \the [pilot] out of \the [src]!"))
-				eject(pilot, silent=1)
+				eject(pilot, silent=1, force = TRUE)
 		else if(hatch_closed)
 			if(MUTATION_FERAL in user.mutations)
 				user.setClickCooldown(CLICK_CD_ATTACK)
@@ -539,3 +627,36 @@
 			if(ore_box)
 				return ore_box
 	return null
+
+/// Welds the hull (BRUTE) or rewires it (BURN).
+/mob/living/exosuit/proc/repair_hull_generic(obj/item/tool, mob/user, damage_type)
+	if(damage_type == BRUTE)
+		var/obj/item/weldingtool/WT = tool
+		if(!istype(WT) || !hull_brute)
+			return
+		if(!WT.isOn())
+			to_chat(user, SPAN_WARNING("Turn \the [WT] on, first."))
+			return
+		if(!WT.remove_fuel((SKILL_MAX + 1) - user.get_skill_value(SKILL_CONSTRUCTION), user))
+			return
+		user.visible_message(SPAN_NOTICE("\The [user] begins welding the damage on \the [src]'s hull..."), SPAN_NOTICE("You begin welding the damage on \the [src]'s hull..."))
+		var/repair_value = 10 * max(user.get_skill_value(SKILL_CONSTRUCTION), user.get_skill_value(SKILL_DEVICES))
+		if(user.do_skilled(10, SKILL_DEVICES, src, 0.6) && hull_brute)
+			repair_hull(repair_value, 0)
+			to_chat(user, SPAN_NOTICE("You mend some of the damage to \the [src]'s hull."))
+			playsound(user.loc, 'sounds/items/Welder.ogg', 25, 1)
+		return
+	var/obj/item/stack/cable_coil/CC = tool
+	if(!istype(CC) || !hull_burn)
+		return
+	var/needed_amount = 6 - user.get_skill_value(SKILL_ELECTRICAL)
+	if(CC.get_amount() < needed_amount)
+		to_chat(user, SPAN_WARNING("You need at least [needed_amount] unit\s of cable to repair this section."))
+		return
+	user.visible_message("\The [user] begins replacing the wiring in \the [src]'s hull...")
+	if(user.do_skilled(10, SKILL_DEVICES, src, 0.6) && hull_burn)
+		if(QDELETED(CC) || !CC.use(needed_amount))
+			return
+		repair_hull(0, 25)
+		to_chat(user, SPAN_NOTICE("You replace some of the wiring in \the [src]'s hull."))
+		playsound(user.loc, 'sounds/items/Deconstruct.ogg', 25, 1)

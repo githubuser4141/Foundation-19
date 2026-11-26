@@ -70,6 +70,9 @@
 	var/remaining_energy = active_power_usage
 
 	if(repair && !fully_repaired())
+		if(charging.health < charging.maxHealth)
+			charging.repair_hull(repair, repair)
+			remaining_energy -= repair * repair_power_usage
 		for(var/obj/item/mech_component/MC in charging)
 			if(MC)
 				MC.repair_brute_damage(repair)
@@ -92,7 +95,7 @@
 
 // An ugly proc, but apparently mechs don't have maxhealth var of any kind.
 /obj/machinery/mech_recharger/proc/fully_repaired()
-	return charging && (charging.health == charging.maxHealth)
+	return charging && (charging.health == charging.maxHealth) && !charging.getBruteLoss() && !charging.getFireLoss()
 
 /obj/machinery/mech_recharger/proc/start_charging(mob/living/exosuit/M)
 	if(stat & (NOPOWER | BROKEN))
