@@ -14,6 +14,9 @@ $scp-border: #2a2a30;
 $scp-text: #c8c8c8;
 $scp-dim-text: #6a6a70;
 $scp-highlight: #e8e8e8;
+$scp-button-bg: #23232b;
+$scp-button-border: #4a4a55;
+$scp-button-accent: #8a6a12;
 $scp-mono: ('Consolas', 'Courier New', monospace);
 
 .theme-scp_terminal {
@@ -67,30 +70,96 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
     border-bottom: 2px solid $scp-red;
   }
 
+  // Buttons read as raised terminal keys: lighter face, visible bevel and an
+  // amber marker on the left edge, so they stand out from plain text.
   .Button {
     font-family: $scp-mono;
-    background-color: $scp-elevated-bg;
-    border: 1px solid $scp-border;
+    background-color: $scp-button-bg;
+    background-image: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.06),
+      rgba(0, 0, 0, 0.12)
+    );
+    border: 1px solid $scp-button-border;
+    border-left: 2px solid $scp-button-accent;
+    border-bottom-color: #0e0e12;
     border-radius: 0;
-    color: $scp-text;
+    color: $scp-highlight;
     text-transform: uppercase;
     font-size: 0.85em;
     letter-spacing: 0.05em;
-    &:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: background-color 80ms, border-color 80ms, box-shadow 80ms;
+
+    &:hover,
+    &:focus {
       border-color: $scp-red;
-      background-color: rgba($scp-red, 0.3);
-      color: $scp-highlight;
+      border-left-color: $scp-amber;
+      background-color: color.mix($scp-red, $scp-button-bg, 30%);
+      color: #ffffff;
+      box-shadow: 0 0 6px rgba($scp-red, 0.35);
     }
-    &--selected {
+    &:active {
+      background-image: none;
+      background-color: color.mix($scp-red, $scp-button-bg, 45%);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+    &--selected,
+    &--selected:hover,
+    &--selected:focus {
+      background-image: none;
       background-color: $scp-dark-red;
       border-color: $scp-red;
+      border-left-color: $scp-amber;
       color: $scp-highlight;
-      box-shadow: 0 0 8px rgba($scp-red, 0.4);
+      box-shadow:
+        inset 0 0 0 1px rgba($scp-amber, 0.25),
+        0 0 8px rgba($scp-red, 0.4);
     }
-    &--disabled { opacity: 0.3; border-color: $scp-dark-bg; }
+    &--disabled,
+    &--disabled:hover,
+    &--disabled:focus {
+      background-image: none;
+      background-color: $scp-panel-bg;
+      border: 1px dashed $scp-border;
+      border-left: 2px solid $scp-border;
+      color: $scp-dim-text;
+      box-shadow: none;
+      opacity: 1;
+    }
+
+    // Color variants keep the terminal look and just tint the accent.
+    &--color--good,
+    &--color--green {
+      border-left-color: $scp-bright-green;
+      color: color.mix($scp-bright-green, $scp-highlight, 50%);
+    }
+    &--color--bad,
+    &--color--red,
+    &--color--danger {
+      background-color: color.mix($scp-red, $scp-button-bg, 25%);
+      border-color: $scp-dark-red;
+      border-left-color: #ff5050;
+      color: #ffb4b4;
+    }
+    &--color--average,
+    &--color--yellow,
+    &--color--caution {
+      background-color: $scp-caution-bg;
+      border-left-color: $scp-amber;
+      color: $scp-amber;
+    }
+    // "Transparent" buttons are secondary actions: no fill, but still outlined.
+    &--color--transparent {
+      background-color: transparent;
+      background-image: none;
+      border: 1px dotted $scp-button-border;
+      border-left: 2px solid $scp-border;
+      color: $scp-text;
+      box-shadow: none;
+    }
     &--caution { background-color: $scp-caution-bg; }
     &--danger { background-color: $scp-dark-red; }
-    &--color-good { color: $scp-bright-green; }
   }
 
   .Section {
@@ -126,9 +195,16 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
     font-family: $scp-mono;
     .Tab {
       font-family: $scp-mono;
-      color: $scp-dim-text;
+      color: $scp-text;
+      white-space: nowrap;
+      border: 1px solid $scp-border;
+      border-bottom: 2px solid transparent;
+      margin-right: 2px;
+      &:hover { border-color: $scp-button-border; color: $scp-highlight; }
       &--selected {
         background-color: $scp-dark-red;
+        border-color: $scp-red;
+        border-bottom-color: $scp-amber;
         color: $scp-highlight;
       }
     }

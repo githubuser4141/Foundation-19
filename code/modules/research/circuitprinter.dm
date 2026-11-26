@@ -14,6 +14,8 @@ using metal and glass, it uses glass and reagents (usually sulphuric acid).
 
 	var/list/datum/design/queue = list()
 	var/progress = 0
+	/// While paused the queue is kept but nothing new is worked on.
+	var/paused = FALSE
 
 	var/max_material_storage = 100000
 	var/mat_efficiency = 1
@@ -35,7 +37,7 @@ using metal and glass, it uses glass and reagents (usually sulphuric acid).
 	if(stat & (BROKEN | NOPOWER))
 		update_icon()
 		return
-	if(queue.len == 0)
+	if(queue.len == 0 || paused)
 		busy = 0
 		update_icon()
 		return
@@ -48,7 +50,7 @@ using metal and glass, it uses glass and reagents (usually sulphuric acid).
 			progress = 0
 			removeFromQueue(1)
 			if(linked_console)
-				linked_console.updateUsrDialog()
+				SStgui.update_uis(linked_console)
 		update_icon()
 	else
 		if(busy)
@@ -135,11 +137,32 @@ using metal and glass, it uses glass and reagents (usually sulphuric acid).
 				to_chat(user, SPAN_NOTICE("You add [amount] sheet\s to \the [src]."))
 				materials[t] += amount * SHEET_MATERIAL_AMOUNT
 	busy = 0
-	updateUsrDialog()
+	if(linked_console)
+		SStgui.update_uis(linked_console)
 
 /obj/machinery/r_n_d/circuit_imprinter/proc/addToQueue(datum/design/D)
+	if(length(queue) >= max_queue)
+		return FALSE
 	queue += D
-	return
+	return TRUE
+
+/// Removes a queued design by index. The design currently being built can't be removed.
+/obj/machinery/r_n_d/circuit_imprinter/proc/cancelQueued(index)
+	if(!is_valid_index(index, queue))
+		return
+	if(index == 1)
+		if(busy)
+			return
+		progress = 0
+	removeFromQueue(index)
+
+/// Empties the queue, keeping the design currently being built.
+/obj/machinery/r_n_d/circuit_imprinter/proc/clearQueue()
+	if(busy && length(queue))
+		queue.Cut(2)
+	else
+		queue.Cut()
+		progress = 0
 
 /obj/machinery/r_n_d/circuit_imprinter/proc/removeFromQueue(index)
 	if(!is_valid_index(index, queue))

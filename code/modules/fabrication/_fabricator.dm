@@ -38,6 +38,8 @@
 	)
 
 	var/show_category = "All"
+	/// While paused the current build stops progressing and no new orders start.
+	var/paused = FALSE
 	var/fab_status_flags = 0
 	var/mat_efficiency = 1.1
 	var/build_time_multiplier = 1
@@ -95,8 +97,14 @@
 
 /obj/machinery/fabricator/Process(wait)
 	..()
+	if(paused)
+		return
 	if(use_power == POWER_USE_ACTIVE && (fab_status_flags & FAB_BUSY))
 		update_current_build(wait)
+	else if(!currently_building && length(queued_orders) && is_functioning())
+		// Queue is waiting on materials; start as soon as they are available.
+		if(can_afford_order(queued_orders[1]))
+			get_next_build()
 
 /obj/machinery/fabricator/on_update_icon()
 	cut_overlays()

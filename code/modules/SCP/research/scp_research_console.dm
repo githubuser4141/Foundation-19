@@ -2,7 +2,7 @@
 	name = "SCP research console"
 	desc = "A dedicated terminal for tracking SCP research progress, containment status, and authorizing tests."
 	icon = 'icons/obj/computer.dmi'
-	icon_state = "rdcomp"
+	icon_state = "computer"
 	anchored = TRUE
 	density = TRUE
 	use_power = POWER_USE_IDLE
@@ -14,6 +14,19 @@
 
 #define SCP_VERIFY_COOLDOWN 5 MINUTES
 #define SCP_VERIFY_POINTS   10
+
+/obj/machinery/scp_research_console/Initialize()
+	. = ..()
+	// power_change() only refreshes the icon when power state changes, so draw the screen once here.
+	update_icon()
+
+/obj/machinery/scp_research_console/interface_interact(mob/user)
+	tgui_interact(user)
+	return TRUE
+
+/obj/machinery/scp_research_console/power_change()
+	. = ..()
+	update_icon()
 
 /obj/machinery/scp_research_console/tgui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
@@ -106,12 +119,13 @@
 	data["total_count"] = interaction_list.len
 	return data
 
-/obj/machinery/scp_research_console/tgui_act(act, params, mob/user)
+/obj/machinery/scp_research_console/tgui_act(action, list/params, datum/tgui/ui, datum/tgui_state/state)
 	if(..())
 		return TRUE
 	if(stat & (BROKEN|NOPOWER))
 		return
-	switch(act)
+	var/mob/user = ui?.user || usr
+	switch(action)
 		if("PRG_select_scp")
 			selected_scp = params["designation"]
 			current_tab = "detail"
@@ -333,11 +347,16 @@
 			return project
 	return null
 
+// "rdcomp" and "rd_key" are screen/keyboard overlays in computer.dmi, not full
+// console sprites, so draw them on top of the base "computer" frame.
 /obj/machinery/scp_research_console/on_update_icon()
+	cut_overlays()
 	if(stat & BROKEN)
-		icon_state = "rdcompb"
+		icon_state = "computer_broken"
 		return
+	icon_state = "computer"
 	if(stat & NOPOWER)
-		icon_state = "rdcomp0"
+		add_overlay("rd_key_off")
 		return
-	icon_state = "rdcomp"
+	add_overlay("rdcomp")
+	add_overlay("rd_key")

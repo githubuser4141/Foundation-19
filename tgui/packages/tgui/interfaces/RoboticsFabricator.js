@@ -1,6 +1,8 @@
 import { useBackend, useLocalState } from '../backend';
-import { Box, Button, Flex, LabeledList, NoticeBox, ProgressBar, Section, Tabs } from '../components';
+import { Box, Button, Flex, Input, LabeledList, ProgressBar, Section } from '../components';
 import { Window } from '../layouts';
+
+const EJECT_AMOUNTS = [5, 10, 25];
 
 export const RoboticsFabricator = (props, context) => {
   const { act, data } = useBackend(context);
@@ -16,9 +18,16 @@ export const RoboticsFabricator = (props, context) => {
     maxres,
     sync,
     builtperc,
+    paused,
   } = data;
 
   const [selectedCategory, setSelectedCategory] = useLocalState(context, 'selectedCategory', category);
+  const [search, setSearch] = useLocalState(context, 'exofab_search', '');
+  const query = search.trim().toLowerCase();
+  const shownDesigns = (buildable || []).filter((d) => (
+    // Searching looks through every category.
+    query ? d.name.toLowerCase().includes(query) : d.category === selectedCategory
+  ));
 
   return (
     <Window width={800} height={600} resizable>
@@ -32,7 +41,10 @@ export const RoboticsFabricator = (props, context) => {
                     {current}
                   </LabeledList.Item>
                   <LabeledList.Item label="Progress">
-                    <ProgressBar value={builtperc / 100} content={builtperc + "%"} />
+                    <ProgressBar
+                      value={builtperc / 100}
+                      color={paused ? 'average' : 'good'}
+                      content={builtperc + '%' + (paused ? ' - paused' : '')} />
                   </LabeledList.Item>
                 </LabeledList>
               )}
@@ -44,6 +56,11 @@ export const RoboticsFabricator = (props, context) => {
                   icon="sync"
                   content="Sync Research"
                   onClick={() => act('sync')} />
+                <Button
+                  icon={paused ? 'play' : 'pause'}
+                  content={paused ? 'Resume' : 'Pause'}
+                  selected={!!paused}
+                  onClick={() => act('pause')} />
               </Box>
               {sync && (
                 <Box mt={1} color="label">{sync}</Box>
@@ -73,27 +90,23 @@ export const RoboticsFabricator = (props, context) => {
             <Section title="Materials">
               {materials && materials.map((mat, i) => (
                 <Box key={i} mb={1}>
-                  <Flex align="center" justify="space-between">
+                  <Flex align="center" justify="space-between" wrap="wrap">
                     <Flex.Item grow={1}>
-                      {mat.mat}: {mat.amt}
+                      {mat.mat}: {mat.amt} ({mat.sheets || 0} sh.)
                     </Flex.Item>
                     <Flex.Item>
-                      <Button
-                        icon="eject"
-                        content="Eject"
-                        disabled={mat.amt <= 0}
-                        onClick={() => act('eject', {
-                          eject: mat.mat,
-                          amount: 50,
-                        })} />
+                      {EJECT_AMOUNTS.map((count) => (
+                        <Button
+                          key={count}
+                          content={count + 'x'}
+                          disabled={(mat.sheets || 0) < count}
+                          onClick={() => act('eject', { eject: mat.key, amount: count })} />
+                      ))}
                       <Button
                         icon="eject"
                         content="All"
-                        disabled={mat.amt <= 0}
-                        onClick={() => act('eject', {
-                          eject: mat.mat,
-                          amount: -1,
-                        })} />
+                        disabled={(mat.sheets || 0) < 1}
+                        onClick={() => act('eject', { eject: mat.key, amount: -1 })} />
                     </Flex.Item>
                   </Flex>
                 </Box>
@@ -113,21 +126,29 @@ export const RoboticsFabricator = (props, context) => {
           </Flex.Item>
         </Flex>
         <Section title="Designs">
-          <Tabs>
-            {categories && categories.map((cat, i) => (
-              <Tabs.Tab
-                key={i}
-                selected={selectedCategory === cat}
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  act('category', { category: cat });
-                }}>
-                {cat}
-              </Tabs.Tab>
-            ))}
-          </Tabs>
-          {buildable && buildable
-            .filter(d => d.category === selectedCategory)
+          <Input
+            fluid
+            mb={1}
+            placeholder="Search designs..."
+            value={search}
+            onInput={(e, value) => setSearch(value)} />
+          {!query && (
+            <Box mb={1}>
+              {categories && categories.map((cat, i) => (
+                <Button
+                  key={i}
+                  mb={0.5}
+                  content={cat}
+                  selected={selectedCategory === cat}
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    act('category', { category: cat });
+                  }} />
+              ))}
+            </Box>
+          )}
+          {shownDesigns.length === 0 && <Box color="label">No matching designs.</Box>}
+          {shownDesigns
             .map((design, i) => (
               <Box key={i} mb={1}>
                 <Flex align="center" justify="space-between">
