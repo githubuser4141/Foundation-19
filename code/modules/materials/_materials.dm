@@ -234,6 +234,17 @@
 /material/proc/place_sheet(turf/target, amount = 1)
 	return stack_type ? new stack_type(target, amount, name) : null
 
+/// Places `amount` sheets, split into as many full stacks as needed.
+/material/proc/place_sheet_stacks(turf/target, amount)
+	if(!stack_type || amount <= 0)
+		return
+	var/obj/item/stack/stack_path = stack_type
+	var/per_stack = max(1, initial(stack_path.max_amount))
+	while(amount > 0)
+		var/count = min(amount, per_stack)
+		place_sheet(target, count)
+		amount -= count
+
 // As above.
 /material/proc/place_shard(turf/target)
 	if(shard_type)

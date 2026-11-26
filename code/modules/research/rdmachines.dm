@@ -10,8 +10,21 @@ var/list/default_material_composition = list(MATERIAL_STEEL = 0, MATERIAL_ALUMIN
 	stat_immune = 0
 	var/busy = 0
 	var/obj/machinery/computer/rdconsole/linked_console
+	/// Maximum number of designs that can be queued (protolathe / circuit imprinter).
+	var/max_queue = 30
 
 	var/list/materials = list()
+
+/obj/machinery/r_n_d/Destroy()
+	if(linked_console)
+		if(linked_console.linked_destroy == src)
+			linked_console.linked_destroy = null
+		if(linked_console.linked_lathe == src)
+			linked_console.linked_lathe = null
+		if(linked_console.linked_imprinter == src)
+			linked_console.linked_imprinter = null
+		linked_console = null
+	return ..()
 
 /obj/machinery/r_n_d/dismantle()
 	for(var/obj/I in src)
@@ -23,13 +36,17 @@ var/list/default_material_composition = list(MATERIAL_STEEL = 0, MATERIAL_ALUMIN
 	return ..()
 
 
+/// Ejects up to `amount` sheets of a material. A negative amount ejects everything.
 /obj/machinery/r_n_d/proc/eject(material, amount)
 	if(!(material in materials))
 		return
 	var/material/mat = SSmaterials.get_material_by_name(material)
-	var/eject = Clamp(round(materials[material] / mat.units_per_sheet), 0, amount)
+	if(!mat)
+		return
+	var/available = round(materials[material] / mat.units_per_sheet)
+	var/eject = amount < 0 ? available : Clamp(amount, 0, available)
 	if(eject > 0)
-		mat.place_sheet(loc, eject)
+		mat.place_sheet_stacks(loc, eject)
 		materials[material] -= eject * mat.units_per_sheet
 
 /obj/machinery/r_n_d/proc/TotalMaterials()

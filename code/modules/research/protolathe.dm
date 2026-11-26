@@ -16,6 +16,8 @@
 
 	var/list/datum/design/queue = list()
 	var/progress = 0
+	/// While paused the queue is kept but nothing new is worked on.
+	var/paused = FALSE
 
 	var/mat_efficiency = 1
 	var/speed = 1
@@ -29,7 +31,7 @@
 	if(stat & (BROKEN | NOPOWER))
 		update_icon()
 		return
-	if(queue.len == 0)
+	if(queue.len == 0 || paused)
 		busy = 0
 		update_icon()
 		return
@@ -42,7 +44,7 @@
 			progress = 0
 			removeFromQueue(1)
 			if(linked_console)
-				linked_console.updateUsrDialog()
+				SStgui.update_uis(linked_console)
 		update_icon()
 	else
 		if(busy)
@@ -65,7 +67,7 @@
 
 	T = Clamp(total_component_rating_of_type(/obj/item/stock_parts/manipulator), 0, 6)
 	mat_efficiency = 1 - (T - 2) / 8
-	speed = T / 2
+	speed = T / 2 + 0.5 // Basic parts print at 1.5x the old base speed; each upgrade still adds 0.5.
 	..()
 
 
@@ -134,11 +136,32 @@
 			to_chat(user, SPAN_NOTICE("You add [amount] sheet\s to \the [src]."))
 			materials[stack.material.name] += amount * SHEET_MATERIAL_AMOUNT
 	busy = 0
-	updateUsrDialog()
+	if(linked_console)
+		SStgui.update_uis(linked_console)
 
 /obj/machinery/r_n_d/protolathe/proc/addToQueue(datum/design/D)
+	if(length(queue) >= max_queue)
+		return FALSE
 	queue += D
-	return
+	return TRUE
+
+/// Removes a queued design by index. The design currently being built can't be removed.
+/obj/machinery/r_n_d/protolathe/proc/cancelQueued(index)
+	if(!is_valid_index(index, queue))
+		return
+	if(index == 1)
+		if(busy)
+			return
+		progress = 0
+	removeFromQueue(index)
+
+/// Empties the queue, keeping the design currently being built.
+/obj/machinery/r_n_d/protolathe/proc/clearQueue()
+	if(busy && length(queue))
+		queue.Cut(2)
+	else
+		queue.Cut()
+		progress = 0
 
 /obj/machinery/r_n_d/protolathe/proc/removeFromQueue(index)
 	if(!is_valid_index(index, queue))

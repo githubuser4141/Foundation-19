@@ -5,8 +5,15 @@
 	icon_state = "ccharger0"
 	anchored = TRUE
 	idle_power_usage = 5
-	active_power_usage = 60 KILOWATTS	//This is the power drawn when charging
+	active_power_usage = 75 KILOWATTS	//This is the power drawn when charging; set from capacitors in RefreshParts()
 	power_channel = EQUIP
+	construct_state = /decl/machine_construction/default/panel_closed
+	uncreated_component_parts = null
+	stat_immune = 0
+	machine_name = "heavy-duty cell charger"
+	machine_desc = "Charges power cells. Better capacitors charge cells faster."
+	/// Charging power with the two basic capacitors it starts with. Scales with total capacitor rating.
+	var/base_charge_power = 75 KILOWATTS
 	var/obj/item/cell/charging = null
 	var/chargelevel = -1
 
@@ -21,8 +28,16 @@
 	else
 		cut_overlays()
 
+/obj/machinery/cell_charger/RefreshParts()
+	..()
+	// Two basic capacitors (rating 1 each) give the base rate; each rating point above that adds half again.
+	var/rating = Clamp(total_component_rating_of_type(/obj/item/stock_parts/capacitor), 1, 10)
+	active_power_usage = base_charge_power * rating / 2
+
 /obj/machinery/cell_charger/examine(mob/user, distance)
 	. = ..()
+	if(distance <= 1)
+		to_chat(user, "It charges at [round(active_power_usage / 1000)] kW.")
 	if(distance <= 5)
 		to_chat(user, "There's [charging ? "a" : "no"] cell in the charger.")
 		if(charging)
@@ -58,6 +73,22 @@
 		set_power()
 		to_chat(user, "You [anchored ? "attach" : "detach"] the cell charger [anchored ? "to" : "from"] the ground")
 		playsound(src.loc, 'sounds/items/Ratchet.ogg', 75, 1)
+	else
+		return ..()
+
+/obj/machinery/cell_charger/components_are_accessible(path)
+	return !charging && ..()
+
+/obj/machinery/cell_charger/cannot_transition_to(state_path)
+	if(charging)
+		return SPAN_NOTICE("Remove the cell from 	he [src] first.")
+	return ..()
+
+/obj/machinery/cell_charger/dismantle()
+	if(charging)
+		charging.dropInto(loc)
+		charging = null
+	return ..()
 
 /obj/machinery/cell_charger/physical_attack_hand(mob/user)
 	if(charging)

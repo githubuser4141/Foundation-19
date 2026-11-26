@@ -25,6 +25,8 @@
 	var/list/datum/design/queue = list()
 	var/progress = 0
 	var/busy = 0
+	/// While paused the queue is kept but nothing is built.
+	var/paused = FALSE
 
 	var/list/categories = list()
 	var/category = null
@@ -103,6 +105,7 @@
 	data["materials"] = get_materials()
 	data["maxres"] = res_max_amount
 	data["sync"] = sync_message
+	data["paused"] = paused
 	if(current)
 		data["builtperc"] = round((progress / current.time) * 100)
 
@@ -128,6 +131,10 @@
 
 	if(action == "eject")
 		eject_materials(params["eject"], text2num(params["amount"]))
+
+	if(action == "pause")
+		paused = !paused
+		update_busy()
 
 	if(action == "sync")
 		sync()
@@ -191,7 +198,9 @@
 	return 1
 
 /obj/machinery/robotics_fabricator/proc/update_busy()
-	if(queue.len)
+	if(paused)
+		busy = 0
+	else if(queue.len)
 		if(can_build(queue[1]))
 			busy = 1
 		else
@@ -276,48 +285,23 @@
 /obj/machinery/robotics_fabricator/proc/get_materials()
 	. = list()
 	for(var/T in materials)
-		. += list(list("mat" = capitalize(T), "amt" = materials[T]))
+		var/material/M = SSmaterials.get_material_by_name(T)
+		. += list(list("mat" = capitalize(T), "key" = T, "amt" = materials[T], "sheets" = M ? round(materials[T] / M.units_per_sheet) : 0))
 
-/obj/machinery/robotics_fabricator/proc/eject_materials(material, amount) // 0 amount = 0 means ejecting a full stack; -1 means eject everything
-	var/recursive = amount == -1 ? 1 : 0
+/// Ejects up to `amount` sheets of a material; -1 (or any negative amount) ejects everything.
+/obj/machinery/robotics_fabricator/proc/eject_materials(material, amount)
 	material = lowertext(material)
-	var/mattype
-	switch(material)
-		if(MATERIAL_STEEL)
-			mattype = /obj/item/stack/material/steel
-		if(MATERIAL_GLASS)
-			mattype = /obj/item/stack/material/glass
-		if(MATERIAL_ALUMINIUM)
-			mattype = /obj/item/stack/material/aluminium
-		if(MATERIAL_TITANIUM)
-			mattype = /obj/item/stack/material/titanium
-		if(MATERIAL_PLASTEEL)
-			mattype = /obj/item/stack/material/plasteel
-		if(MATERIAL_PLASTIC)
-			mattype = /obj/item/stack/material/plastic
-		if(MATERIAL_GOLD)
-			mattype = /obj/item/stack/material/gold
-		if(MATERIAL_SILVER)
-			mattype = /obj/item/stack/material/silver
-		if(MATERIAL_DIAMOND)
-			mattype = /obj/item/stack/material/diamond
-		if(MATERIAL_PHORON)
-			mattype = /obj/item/stack/material/phoron
-		if(MATERIAL_URANIUM)
-			mattype = /obj/item/stack/material/uranium
-		else
-			return
-	var/obj/item/stack/material/S = new mattype(loc)
-	if(amount <= 0)
-		amount = S.max_amount
-	var/ejected = min(round(materials[material] / S.perunit), amount)
-	S.amount = min(ejected, amount)
-	if(S.amount <= 0)
-		qdel(S)
+	if(!(material in materials))
 		return
-	materials[material] -= ejected * S.perunit
-	if(recursive && materials[material] >= S.perunit)
-		eject_materials(material, -1)
+	var/material/M = SSmaterials.get_material_by_name(material)
+	if(!M || !M.stack_type)
+		return
+	var/available = round(materials[material] / M.units_per_sheet)
+	var/count = (isnull(amount) || amount < 0) ? available : min(available, round(amount))
+	if(count <= 0)
+		return
+	materials[material] -= count * M.units_per_sheet
+	M.place_sheet_stacks(loc, count)
 	update_busy()
 
 /obj/machinery/robotics_fabricator/proc/sync()

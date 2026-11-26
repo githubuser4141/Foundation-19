@@ -8,6 +8,11 @@ const AALARM_SCREEN_SCRUB = 3;
 const AALARM_SCREEN_MODE = 4;
 const AALARM_SCREEN_SENSORS = 5;
 
+// Must match RCON_NO / RCON_AUTO / RCON_YES in code/game/machinery/alarm.dm
+const RCON_NO = 1;
+const RCON_AUTO = 2;
+const RCON_YES = 3;
+
 const dangerLevelColor = (level) => {
   if(level === 2) return 'bad';
   if(level === 1) return 'average';
@@ -61,22 +66,31 @@ export const AirAlarm = (props, context) => {
 
 const MainScreen = (props, context) => {
   const { act, data } = useBackend(context);
-  const { rcon, mode, target_temperature } = data;
+  const { rcon, target_temperature, atmos_alarm } = data;
 
   return (
     <Section>
       <LabeledList>
         <LabeledList.Item label="Alert">
-          <Button color="bad" content="Atmos Alert" onClick={() => act('atmos_alarm')} />
-          <Button color="good" content="Reset" onClick={() => act('atmos_reset')} />
+          <Button
+            icon="exclamation-triangle"
+            color="bad"
+            content="Atmos Alert"
+            selected={!!atmos_alarm}
+            onClick={() => act('atmos_alarm')} />
+          <Button
+            icon="undo"
+            color="good"
+            content="Reset"
+            onClick={() => act('atmos_reset')} />
         </LabeledList.Item>
         <LabeledList.Item label="RCON">
-          <Button content="Off" selected={rcon === 0} onClick={() => act('rcon', { rcon: 0 })} />
-          <Button content="Auto" selected={rcon === 1} onClick={() => act('rcon', { rcon: 1 })} />
-          <Button content="On" selected={rcon === 2} onClick={() => act('rcon', { rcon: 2 })} />
+          <Button content="Off" selected={Number(rcon) === RCON_NO} onClick={() => act('rcon', { rcon: RCON_NO })} />
+          <Button content="Auto" selected={Number(rcon) === RCON_AUTO} onClick={() => act('rcon', { rcon: RCON_AUTO })} />
+          <Button content="On" selected={Number(rcon) === RCON_YES} onClick={() => act('rcon', { rcon: RCON_YES })} />
         </LabeledList.Item>
         <LabeledList.Item label="Thermostat">
-          <Button content={target_temperature} onClick={() => act('temperature')} />
+          <Button icon="thermometer-half" content={target_temperature} tooltip="Set target temperature" onClick={() => act('temperature')} />
         </LabeledList.Item>
       </LabeledList>
     </Section>
@@ -97,11 +111,14 @@ const VentScreen = (props, context) => {
               <Button
                 icon={vent.power ? 'toggle-on' : 'toggle-off'}
                 content={vent.power ? 'On' : 'Off'}
-                selected={vent.power}
+                selected={!!vent.power}
                 onClick={() => act('command', { id_tag: vent.id_tag, command: 'set_power', val: vent.power ? 0 : 1 })} />
             </LabeledList.Item>
             <LabeledList.Item label="Checks">
-              <Button content={vent.checks === 1 ? 'Pressure' : 'Default'}
+              <Button
+                icon="tachometer-alt"
+                content={vent.checks === 1 ? 'Pressure' : 'Default'}
+                selected={vent.checks === 1}
                 onClick={() => act('command', { id_tag: vent.id_tag, command: 'set_checks', val: vent.checks === 1 ? 0 : 1 })} />
             </LabeledList.Item>
           </LabeledList>
@@ -125,11 +142,13 @@ const ScrubScreen = (props, context) => {
               <Button
                 icon={scrubber.power ? 'toggle-on' : 'toggle-off'}
                 content={scrubber.power ? 'On' : 'Off'}
-                selected={scrubber.power}
+                selected={!!scrubber.power}
                 onClick={() => act('command', { id_tag: scrubber.id_tag, command: 'set_power', val: scrubber.power ? 0 : 1 })} />
             </LabeledList.Item>
             <LabeledList.Item label="Mode">
               <Button
+                icon={scrubber.scrubbing ? 'filter' : 'wind'}
+                color={scrubber.scrubbing ? undefined : 'average'}
                 content={scrubber.scrubbing ? 'Scrubbing' : 'Siphoning'}
                 onClick={() => act('command', { id_tag: scrubber.id_tag, command: 'set_scrubbing', scrub_mode: scrubber.scrubbing ? 'siphon' : 'scrub' })} />
             </LabeledList.Item>
@@ -152,7 +171,8 @@ const ModeScreen = (props, context) => {
           fluid
           content={m.name}
           selected={m.selected}
-          color={m.danger ? (m.selected ? 'bad' : 'default') : undefined}
+          icon={m.selected ? 'check' : undefined}
+          color={m.danger ? 'bad' : undefined}
           onClick={() => act('mode', { mode: m.mode })} />
       ))}
     </Section>
