@@ -59,6 +59,8 @@ GLOBAL_LIST_INIT(scp_countermeasure_registry, list(
 ))
 
 /proc/get_countermeasure_data(designation)
+	if(!istext(designation))
+		return null
 	var/list/entry = GLOB.scp_countermeasure_registry[designation]
 	if(!entry)
 		return null

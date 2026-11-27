@@ -127,6 +127,9 @@
 	var/mob/user = ui?.user || usr
 	switch(action)
 		if("PRG_select_scp")
+			// Designations are text; tgui params are JSON, so a client can send anything.
+			if(!istext(params["designation"]))
+				return
 			selected_scp = params["designation"]
 			current_tab = "detail"
 			return TRUE
