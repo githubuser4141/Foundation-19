@@ -122,8 +122,22 @@ export const backendMiddleware = (store) => {
   return (next) => (action) => {
     const { suspended } = selectBackend(store.getState());
     const { type, payload } = action;
+    // Retries the suspend handshake until the server acknowledges it. Used
+    // by both title-bar closes and server-initiated suspends. Declared here
+    // so the 'suspend' handler below can reach it regardless of order.
+    const suspendFn = () => Byond.sendMessage('suspend');
 
     if (type === 'update') {
+      // While a close is in flight (suspending), updates are poison: they
+      // would clear the suspend retry interval below and re-show the
+      // window we are trying to hide. This is what made the title-bar x
+      // button dead on every auto-updating UI — the retry interval armed
+      // by the x click was always cleared by the next 0.9s update before
+      // it could fire.
+      const { suspending } = selectBackend(store.getState());
+      if (suspending) {
+        return;
+      }
       // A live 'update' means THIS page instance is the active one. If a
       // stale suspend interval survived a page replacement (the control's
       // JS context persists across re-browse in BYOND 516), kill it and
@@ -141,14 +155,12 @@ export const backendMiddleware = (store) => {
     }
 
     if (type === 'suspend') {
-      // Only honor the suspend if we actually requested one ourselves.
-      // Stale echoes from a previous page's interval arrive here too; the
-      // server-side ownership guard already filters most, but a fresh page
-      // receiving a leftover interval tick must NOT hide itself.
-      if (suspendInterval) {
-        store.dispatch(backendSuspendSuccess());
-        return;
-      }
+      // Server-initiated suspend (ui.close() from close_user_uis, modal
+      // submit/cancel, machine shutdown, spawn transfer...). Acknowledge it
+      // immediately: suspendRenderer + hide the window. Retrying (arming the
+      // interval) is only needed for CLIENT-initiated closes, where the
+      // initial suspend message can be dropped by topic rate limiting.
+      store.dispatch(backendSuspendSuccess());
       return;
     }
 
@@ -167,9 +179,10 @@ export const backendMiddleware = (store) => {
 
     if (type === 'backend/suspendStart' && !suspendInterval) {
       logger.log(`suspending (${Byond.windowId})`);
-      // Keep sending suspend messages until it succeeds.
-      // It may fail multiple times due to topic rate limiting.
-      const suspendFn = () => Byond.sendMessage('suspend');
+      // Send the first suspend IMMEDIATELY — the interval is only a retry
+      // net for drops (topic rate limiting). Waiting for the interval made
+      // the x button appear dead, since the retry was always cleared by
+      // the next auto-update before it could fire.
       suspendFn();
       suspendInterval = setInterval(suspendFn, 2000);
     }
