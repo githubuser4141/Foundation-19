@@ -87,6 +87,15 @@
 /datum/nano_module/program/computer_aidiag
 	name = "AI Maintenance Utility"
 
+// Buttons are handled by the program; the module only owns the window.
+/datum/nano_module/program/computer_aidiag/tgui_act(action, list/params, datum/tgui/ui, datum/tgui_state/state)
+	// The parent checks the UI is interactive and already forwards PC_* window controls.
+	. = ..()
+	if(. || findtext(action, "PC_") == 1)
+		return
+	if(program)
+		return program.tgui_act(action, params, ui, state)
+
 /datum/nano_module/program/computer_aidiag/tgui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if (!ui)

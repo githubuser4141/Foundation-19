@@ -11,6 +11,8 @@ Note: Must be placed within 3 tiles of the R&D Console
 	desc = "Accessed by a connected core fabricator console, it destroys and analyzes items and materials, recycling materials to any connected protolathe, and progressing the learning matrix of the connected core fabricator console."
 	icon_state = "d_analyzer"
 	var/obj/item/loaded_item = null
+	/// TRUE only while a deconstruction started from the console is running (not while an item is being loaded).
+	var/processing = FALSE
 	var/decon_mod = 0
 
 	idle_power_usage = 30
@@ -81,6 +83,7 @@ Note: Must be placed within 3 tiles of the R&D Console
 		loaded_item = O
 		to_chat(user, SPAN_NOTICE("You add \the [O] to \the [src]."))
 		flick("d_analyzer_la", src)
+		SStgui.update_uis(linked_console)
 		spawn(10)
 			update_icon()
 			busy = 0

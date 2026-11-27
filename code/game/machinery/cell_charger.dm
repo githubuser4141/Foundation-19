@@ -81,7 +81,7 @@
 
 /obj/machinery/cell_charger/cannot_transition_to(state_path)
 	if(charging)
-		return SPAN_NOTICE("Remove the cell from 	he [src] first.")
+		return SPAN_NOTICE("Remove the cell from \the [src] first.")
 	return ..()
 
 /obj/machinery/cell_charger/dismantle()

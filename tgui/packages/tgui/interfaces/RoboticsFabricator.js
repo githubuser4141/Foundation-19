@@ -1,6 +1,8 @@
 import { useBackend, useLocalState } from '../backend';
-import { Box, Button, Flex, Input, LabeledList, ProgressBar, Section } from '../components';
+import { Box, Button, Flex, LabeledList, ProgressBar, Section } from '../components';
 import { Window } from '../layouts';
+import { SearchBar } from './common/SearchBar';
+import { useQueueFold } from './common/QueueFold';
 
 const EJECT_AMOUNTS = [5, 10, 25];
 
@@ -19,7 +21,12 @@ export const RoboticsFabricator = (props, context) => {
     sync,
     builtperc,
     paused,
+    max_queue,
   } = data;
+  // The queue list excludes the design being built, so count it back in.
+  const queueLength = (queue || []).length + (current ? 1 : 0);
+  const queueFull = !!max_queue && queueLength >= max_queue;
+  const [shownQueue, foldToggle] = useQueueFold(context, 'exofab', queue || []);
 
   const [selectedCategory, setSelectedCategory] = useLocalState(context, 'selectedCategory', category);
   const [search, setSearch] = useLocalState(context, 'exofab_search', '');
@@ -66,21 +73,20 @@ export const RoboticsFabricator = (props, context) => {
                 <Box mt={1} color="label">{sync}</Box>
               )}
             </Section>
-            <Section title="Build Queue">
-              {queue && queue.length > 0 && queue.map((name, i) => (
-                <Box key={i} mb={1}>
+            <Section title={max_queue ? `Build Queue (${queueLength}/${max_queue})` : 'Build Queue'}>
+              {shownQueue.map((name, i) => (
+                <Box key={i} mb={0.25}>
                   <Flex align="center" justify="space-between">
-                    <Flex.Item>{name}</Flex.Item>
+                    <Flex.Item>{i + 2}. {name}</Flex.Item>
                     <Flex.Item>
                       <Button
-                        icon="trash"
-                        color="bad"
                         content="Remove"
                         onClick={() => act('remove', { remove: i + 2 })} />
                     </Flex.Item>
                   </Flex>
                 </Box>
               ))}
+              {foldToggle}
               {(!queue || queue.length === 0) && (
                 <Box color="label">Queue is empty.</Box>
               )}
@@ -126,12 +132,10 @@ export const RoboticsFabricator = (props, context) => {
           </Flex.Item>
         </Flex>
         <Section title="Designs">
-          <Input
-            fluid
-            mb={1}
+          <SearchBar
             placeholder="Search designs..."
             value={search}
-            onInput={(e, value) => setSearch(value)} />
+            onInput={setSearch} />
           {!query && (
             <Box mb={1}>
               {categories && categories.map((cat, i) => (
@@ -149,19 +153,20 @@ export const RoboticsFabricator = (props, context) => {
           )}
           {shownDesigns.length === 0 && <Box color="label">No matching designs.</Box>}
           {shownDesigns
-            .map((design, i) => (
-              <Box key={i} mb={1}>
+            .map((design) => (
+              <Box key={design.id} mb={0.5}>
                 <Flex align="center" justify="space-between">
                   <Flex.Item grow={1}>
-                    <Box bold>{design.name}</Box>
+                    <Box>{design.name}</Box>
                     <Box fontSize="11px" color="label">
                       {design.resourses} | {design.time}
                     </Box>
                   </Flex.Item>
                   <Flex.Item>
                     <Button
-                      icon="plus"
-                      content="Add"
+                      content="Build"
+                      disabled={queueFull}
+                      tooltip={queueFull ? 'The build queue is full.' : undefined}
                       onClick={() => act('build', { build: design.id })} />
                   </Flex.Item>
                 </Flex>

@@ -1,35 +1,50 @@
 @use 'sass:color';
 
-$scp-red: #8b0000;
-$scp-dark-red: #5c0000;
-$scp-amber: #d4a017;
-$scp-green: #0a6e0a;
-$scp-bright-green: #44ff44;
-$scp-dark-bg: #0a0a0c;
-$scp-panel-bg: #111114;
-$scp-elevated-bg: #1a1a20;
-$scp-input-bg: #0d0d10;
-$scp-caution-bg: #2a1a00;
-$scp-border: #2a2a30;
-$scp-text: #c8c8c8;
-$scp-dim-text: #6a6a70;
-$scp-highlight: #e8e8e8;
-$scp-button-bg: #23232b;
-$scp-button-border: #4a4a55;
-$scp-button-accent: #8a6a12;
+// Muted phosphor palette: a cold mainframe terminal, not a neon web app.
+// Colour is kept for meaning only: amber = identity/selection,
+// green = gains, red = destructive or missing.
+$scp-bg: #0a0c0b;
+$scp-strip: #121513; // section header strips
+$scp-input-bg: #0d100e;
+$scp-border: #242a26;
+$scp-border-strong: #333a36;
+$scp-text: #c8d0c8;
+$scp-white: #e0e6e0;
+$scp-dim: #6e7872;
+$scp-faint: #3a423d;
+$scp-green: #52b765;
+$scp-red: #b84a4a;
+$scp-amber: #c29b48;
+// Window title bar keeps the SCP red as the one brand accent.
+$scp-title-red: #5c0000;
+$scp-title-red-edge: #8b0000;
 $scp-mono: ('Consolas', 'Courier New', monospace);
+
+// Bracket-text button colours: resting text colour, and the fill used when inverted.
+@mixin bracket-button($color) {
+  color: $color;
+  &:hover,
+  &:focus-visible {
+    background-color: $color;
+    color: $scp-bg;
+    .Button__content::before,
+    .Button__content::after {
+      color: $scp-bg;
+    }
+  }
+}
 
 .theme-scp_terminal {
   color: $scp-text;
   font-family: $scp-mono;
-  background-color: $scp-dark-bg;
+  background-color: $scp-bg;
 
   .Layout__content {
     background-image: none;
-    background-color: $scp-dark-bg;
+    background-color: $scp-bg;
   }
 
-  // CRT scanline effect
+  // Faint CRT scanlines.
   .Layout__content::before {
     content: ' ';
     display: block;
@@ -37,27 +52,12 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
     top: 0; left: 0; bottom: 0; right: 0;
     background: repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, 0.15) 0px,
-      rgba(0, 0, 0, 0.15) 1px,
+      rgba(0, 0, 0, 0.04) 0px,
+      rgba(0, 0, 0, 0.04) 1px,
       transparent 1px,
-      transparent 2px
+      transparent 3px
     );
     z-index: 2;
-    pointer-events: none;
-  }
-
-  // CRT vignette effect
-  .Layout__content::after {
-    content: ' ';
-    display: block;
-    position: fixed;
-    top: 0; left: 0; bottom: 0; right: 0;
-    background: radial-gradient(
-      ellipse at center,
-      transparent 0%,
-      rgba(0, 0, 0, 0.3) 100%
-    );
-    z-index: 1;
     pointer-events: none;
   }
 
@@ -65,128 +65,162 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
 
   .TitleBar {
     font-family: $scp-mono;
-    background-color: $scp-dark-red;
-    color: $scp-highlight;
-    border-bottom: 2px solid $scp-red;
+    background-color: $scp-title-red;
+    color: $scp-white;
+    border-bottom: 1px solid $scp-title-red-edge;
   }
 
-  // Buttons read as raised terminal keys: lighter face, visible bevel and an
-  // amber marker on the left edge, so they stand out from plain text.
+  // Buttons are bracketed terminal commands: [EJECT]. No box, no fill, no icon;
+  // they invert on hover. Focus only inverts for keyboard focus, so a clicked
+  // button doesn't stay lit.
   .Button {
     font-family: $scp-mono;
-    background-color: $scp-button-bg;
-    background-image: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.06),
-      rgba(0, 0, 0, 0.12)
-    );
-    border: 1px solid $scp-button-border;
-    border-left: 2px solid $scp-button-accent;
-    border-bottom-color: #0e0e12;
+    background-color: transparent;
+    background-image: none;
+    border: 0;
     border-radius: 0;
-    color: $scp-highlight;
+    box-shadow: none;
+    padding: 0 0.15em;
+    margin-right: 0.6em;
     text-transform: uppercase;
-    font-size: 0.85em;
-    letter-spacing: 0.05em;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    transition: background-color 80ms, border-color 80ms, box-shadow 80ms;
+    letter-spacing: 0.03em;
+    transition: none;
+    @include bracket-button($scp-text);
 
-    &:hover,
-    &:focus {
-      border-color: $scp-red;
-      border-left-color: $scp-amber;
-      background-color: color.mix($scp-red, $scp-button-bg, 30%);
-      color: #ffffff;
-      box-shadow: 0 0 6px rgba($scp-red, 0.35);
-    }
-    &:active {
-      background-image: none;
-      background-color: color.mix($scp-red, $scp-button-bg, 45%);
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
-    }
-    &--selected,
-    &--selected:hover,
-    &--selected:focus {
-      background-image: none;
-      background-color: $scp-dark-red;
-      border-color: $scp-red;
-      border-left-color: $scp-amber;
-      color: $scp-highlight;
-      box-shadow:
-        inset 0 0 0 1px rgba($scp-amber, 0.25),
-        0 0 8px rgba($scp-red, 0.4);
-    }
-    &--disabled,
-    &--disabled:hover,
-    &--disabled:focus {
-      background-image: none;
-      background-color: $scp-panel-bg;
-      border: 1px dashed $scp-border;
-      border-left: 2px solid $scp-border;
-      color: $scp-dim-text;
-      box-shadow: none;
-      opacity: 1;
-    }
+    // Right-aligned button groups end flush with the frame.
+    &:last-child { margin-right: 0; }
 
-    // Color variants keep the terminal look and just tint the accent.
+    // A little air inside the brackets: [ EJECT ], not [EJECT].
+    .Button__content::before { content: '['; color: $scp-dim; margin-right: 0.35em; }
+    .Button__content::after { content: ']'; color: $scp-dim; margin-left: 0.35em; }
+
     &--color--good,
-    &--color--green {
-      border-left-color: $scp-bright-green;
-      color: color.mix($scp-bright-green, $scp-highlight, 50%);
-    }
+    &--color--green { @include bracket-button($scp-green); }
     &--color--bad,
     &--color--red,
-    &--color--danger {
-      background-color: color.mix($scp-red, $scp-button-bg, 25%);
-      border-color: $scp-dark-red;
-      border-left-color: #ff5050;
-      color: #ffb4b4;
-    }
+    &--color--danger { @include bracket-button($scp-red); }
     &--color--average,
     &--color--yellow,
-    &--color--caution {
-      background-color: $scp-caution-bg;
-      border-left-color: $scp-amber;
-      color: $scp-amber;
+    &--color--caution,
+    &--color--orange { @include bracket-button($scp-amber); }
+    &--color--transparent,
+    &--color--label { @include bracket-button($scp-dim); }
+
+    // Selected = the active option (current tab, paused, chosen mode).
+    &--selected,
+    &--selected.Button--color--default {
+      @include bracket-button($scp-amber);
+      .Button__content::before,
+      .Button__content::after { color: $scp-amber; }
     }
-    // "Transparent" buttons are secondary actions: no fill, but still outlined.
-    &--color--transparent {
-      background-color: transparent;
-      background-image: none;
-      border: 1px dotted $scp-button-border;
-      border-left: 2px solid $scp-border;
-      color: $scp-text;
-      box-shadow: none;
+
+    // Base tgui paints disabled buttons with !important, so override it the same way.
+    &--disabled,
+    &--disabled:hover,
+    &--disabled:focus,
+    &--disabled:focus-visible {
+      background-color: transparent !important;
+      color: $scp-faint !important;
+      cursor: default;
+      .Button__content::before,
+      .Button__content::after { color: $scp-faint !important; }
     }
-    &--caution { background-color: $scp-caution-bg; }
-    &--danger { background-color: $scp-dark-red; }
   }
 
+  // Labelled buttons drop their icons (the label says it); spinners stay as a busy cue.
+  // Icon-only buttons keep theirs: [x].
+  .Button--hasContent .Button__content > .Icon:not(.fa-spin) {
+    display: none;
+  }
+
+  // Each section is one thin frame with its title set into the top edge,
+  // like a box-drawing panel:  -- TITLE ------------ [CMD] [CMD] --
+  // The title and buttons carry the window colour so they cut a gap in the line.
   .Section {
+    background-color: transparent;
     border: 1px solid $scp-border;
     border-radius: 0;
-    background-color: $scp-panel-bg;
+    margin-top: 0.75em; // room for the title riding on the top edge
+    margin-bottom: 0.75em;
+
     .Section__title {
+      background-color: transparent;
+      border-bottom: 0;
+      padding: 0 0.5em;
+      margin-top: -0.75em;
+      line-height: 1.5em;
+    }
+    .Section__titleText {
       font-family: $scp-mono;
-      color: $scp-amber;
+      font-weight: normal;
+      font-size: 0.95em;
+      color: $scp-white;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      border-bottom: 1px solid $scp-border;
+      letter-spacing: 0.12em;
+      background-color: $scp-bg;
+      padding: 0 0.4em;
+    }
+    .Section__buttons {
+      top: 0;
+      right: 0.5em;
+      margin-top: 0;
+      background-color: $scp-bg;
+      padding: 0 0 0 0.4em;
+      line-height: 1.5em;
+    }
+    .Section__content {
+      padding: 0.4em 0.5em 0.5em;
     }
   }
 
+  // One terminal line: content on the left, commands flush against the right edge.
+  // Every row is the same height whether or not it has a button, so lists line up.
+  .TerminalRow {
+    display: flex;
+    align-items: center;
+    min-height: 1.75em;
+    padding: 0 0.5em;
+    margin-bottom: 0.25em;
+  }
+  .TerminalRow--gain { background-color: rgba($scp-green, 0.1); }
+  .TerminalRow__main { flex: 1 1 0; min-width: 0; }
+  .TerminalRow__actions { flex-shrink: 0; margin-left: 1em; white-space: nowrap; }
+  .TerminalRow__label {
+    display: inline-block;
+    width: 6em;
+    flex-shrink: 0;
+    color: $scp-dim;
+    text-transform: uppercase;
+  }
+  // Fixed-width columns inside a row (e.g. tech levels).
+  .TerminalRow__cols { display: flex; align-items: center; }
+  .TerminalRow__col { flex-shrink: 0; }
+
+  // Inputs are an underlined prompt line rather than a boxed form field.
   .Input {
     font-family: $scp-mono;
-    background-color: $scp-input-bg;
-    border: 1px solid $scp-border;
+    background-color: transparent;
+    border: 0;
+    // The underline only shows while hovered or typing, so an idle search
+    // field doesn't add another line under the section frame.
+    border-bottom: 1px solid transparent;
     border-radius: 0;
-    color: $scp-amber;
+    color: $scp-text;
+    line-height: 1.9em;
+    &:hover { border-bottom-color: $scp-border; }
+    &:focus-within { border-bottom-color: $scp-dim; }
+    .Input__input {
+      font-family: $scp-mono;
+      height: 100%;
+      line-height: 1.9em;
+    }
+    .Input__input::placeholder { color: $scp-faint; }
   }
 
   .Dropdown {
     font-family: $scp-mono;
     background-color: $scp-input-bg;
-    border: 1px solid $scp-border;
+    border: 1px solid $scp-border-strong;
     border-radius: 0;
     color: $scp-text;
   }
@@ -195,68 +229,80 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
     font-family: $scp-mono;
     .Tab {
       font-family: $scp-mono;
-      color: $scp-text;
+      color: $scp-dim;
       white-space: nowrap;
       border: 1px solid $scp-border;
       border-bottom: 2px solid transparent;
       margin-right: 2px;
-      &:hover { border-color: $scp-button-border; color: $scp-highlight; }
-      &--selected {
-        background-color: $scp-dark-red;
-        border-color: $scp-red;
+      text-transform: uppercase;
+      &:hover { color: $scp-text; border-color: $scp-border-strong; }
+      &--selected,
+      &--selected:hover {
+        background-color: $scp-strip;
+        border-color: $scp-border-strong;
         border-bottom-color: $scp-amber;
-        color: $scp-highlight;
+        color: $scp-amber;
       }
     }
   }
 
-  .LabeledList__label {
+  .LabeledList__label,
+  .LabeledList__label--nowrap {
     font-family: $scp-mono;
     text-transform: uppercase;
-    font-size: 0.85em;
+    font-size: 0.9em;
     letter-spacing: 0.05em;
-    color: $scp-dim-text;
+    color: $scp-dim;
   }
 
+  // Progress bars are a flat, dim phosphor block on a faint track: no frame.
   .ProgressBar {
-    background-color: $scp-elevated-bg;
-    .ProgressBar__fill { background-color: $scp-amber; }
-    &--color-good .ProgressBar__fill { background-color: $scp-green; }
-    &--color-bad .ProgressBar__fill { background-color: $scp-red; }
+    background-color: $scp-strip;
+    // Base tgui forces a coloured 1px frame with !important; hide it the same way.
+    border-color: transparent !important;
+    border-radius: 0;
+    .ProgressBar__fill { background-color: color.mix($scp-amber, $scp-bg, 35%); }
+    &--color--good .ProgressBar__fill { background-color: color.mix($scp-green, $scp-bg, 35%); }
+    &--color--bad .ProgressBar__fill { background-color: color.mix($scp-red, $scp-bg, 35%); }
+    &--color--average .ProgressBar__fill { background-color: color.mix($scp-amber, $scp-bg, 35%); }
+    .ProgressBar__content { color: $scp-text; }
   }
 
-  .NoticeBox { background-color: $scp-dark-red; }
-  .Tooltip { font-family: $scp-mono; background-color: $scp-elevated-bg; border: 1px solid $scp-border; }
+  .NoticeBox {
+    background-color: $scp-strip;
+    background-image: none;
+    border: 1px solid $scp-border-strong;
+    color: $scp-amber;
+    &--type--danger,
+    &--color--bad { color: $scp-red; border-color: color.mix($scp-red, $scp-bg, 40%); }
+  }
+  .Tooltip { font-family: $scp-mono; background-color: $scp-strip; border: 1px solid $scp-border-strong; color: $scp-text; }
   .Dimmer { background-color: rgba(0, 0, 0, 0.7); }
-  .NumberInput { font-family: $scp-mono; border: 1px solid $scp-border; }
-  .BlockQuote { border-left: 2px solid $scp-border; }
-  .candystripe:nth-child(odd) { background-color: rgba(255, 255, 255, 0.02); }
+  .NumberInput { font-family: $scp-mono; border: 1px solid $scp-border-strong; border-radius: 0; }
+  .BlockQuote { border-left: 1px solid $scp-border-strong; color: $scp-dim; }
+  .candystripe:nth-child(odd) { background-color: rgba(200, 208, 200, 0.025); }
 
-  // Scrollbar styling
-  ::-webkit-scrollbar-track { background: $scp-dark-bg; }
-  ::-webkit-scrollbar-thumb { background: $scp-border; border-radius: 2px; }
-  ::-webkit-scrollbar-thumb:hover { background: $scp-red; }
+  ::-webkit-scrollbar-track { background: $scp-bg; }
+  ::-webkit-scrollbar-thumb { background: $scp-border-strong; border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: $scp-dim; }
 
-  // Table styling
   .Table {
     border-color: $scp-border;
     td, th { border-color: $scp-border; color: $scp-text; }
-    th { color: $scp-highlight; }
+    th { color: $scp-dim; font-weight: normal; text-transform: uppercase; }
   }
 
-  // Modal styling
-  .Modal { background-color: $scp-panel-bg; border: 1px solid $scp-border; color: $scp-text; }
+  .Modal { background-color: $scp-bg; border: 1px solid $scp-border-strong; color: $scp-text; }
 
-  // TextArea styling
   .TextArea {
-    background-color: $scp-input-bg; border-color: $scp-border; color: $scp-text;
-    &:focus { border-color: $scp-red; }
+    background-color: $scp-input-bg; border-color: $scp-border-strong; color: $scp-text;
+    &:focus { border-color: $scp-text; }
   }
 
-  hr { border: 1px solid $scp-border; }
+  hr { border: 0; border-top: 1px solid $scp-border; }
   .color-good { color: $scp-green; }
   .color-bad { color: $scp-red; }
-  .color-label { color: $scp-amber; }
+  .color-label { color: $scp-dim; }
   .color-average { color: $scp-amber; }
-  .color-bright-green { color: $scp-bright-green; }
+  .color-bright-green { color: $scp-green; }
 }

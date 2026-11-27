@@ -316,6 +316,14 @@
 	..()
 	src.program = program
 
+// The UI belongs to the module, so window controls (close/minimize/shutdown) are
+// handed to the owning program, which knows about the computer.
+/datum/nano_module/program/tgui_act(action, list/params, datum/tgui/ui, datum/tgui_state/state)
+	if(..())
+		return TRUE
+	if(program && findtext(action, "PC_") == 1)
+		return program.tgui_act(action, params, ui, state)
+
 /datum/topic_manager/program
 	var/datum/program
 
