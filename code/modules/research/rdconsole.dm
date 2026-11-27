@@ -140,6 +140,10 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		linked_lathe.linked_console = null
 	if(linked_imprinter && linked_imprinter.linked_console == src)
 		linked_imprinter.linked_console = null
+	// The finish_deconstruct timer dies with us, so release an analyzer we left mid-run.
+	if(linked_destroy?.processing)
+		linked_destroy.busy = 0
+		linked_destroy.processing = FALSE
 	linked_destroy = null
 	linked_lathe = null
 	linked_imprinter = null
@@ -208,10 +212,15 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 /obj/machinery/computer/rdconsole/tgui_act(action, list/params, datum/tgui/ui, datum/tgui_state/state)
 	if(..())
 		return TRUE
+	// A locked console only accepts the unlock action (which checks access itself).
+	if(screen == 0.2 && action != "lock")
+		return TRUE
 	// Access gate mirroring legacy CanUseTopic: everything except the main menu
 	// (1.0), research viewer (1.1) and lathe/imprinter screens (3.x/4.x) needs access.
-	if(action == "menu" && params["menu"])
+	if(action == "menu")
 		var/temp_screen = text2num(params["menu"])
+		if(!isnum(temp_screen))
+			return TRUE
 		if(!((temp_screen <= 1.1) || (3 <= temp_screen && 4.9 >= temp_screen) || allowed(usr)))
 			to_chat(usr, "Unauthorized Access.")
 			return TRUE
@@ -316,18 +325,30 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			if(linked_destroy.busy)
 				to_chat(usr, SPAN_NOTICE("The destructive analyzer is busy at the moment."))
 				return TRUE
-			var/choice = alert("Proceeding will destroy loaded item. Continue?", "Destructive analyzer confirmation", "Yes", "No")
-			if(choice == "No")
+			var/obj/item/confirmed_item = linked_destroy.loaded_item
+			if(!confirmed_item)
 				return TRUE
+			var/choice = alert("Proceeding will destroy loaded item. Continue?", "Destructive analyzer confirmation", "Yes", "No")
+			if(choice != "Yes")
+				return TRUE
+			// alert() sleeps: the user may have walked away, someone else may have started
+			// a deconstruction, or the item may have been swapped in the meantime.
 			CHECK_DESTROY
-			linked_destroy.busy = 1
-			flick("d_analyzer_process", linked_destroy)
-			addtimer(CALLBACK(src, PROC_REF(finish_deconstruct), weakref(usr)), 24)
+			if(tgui_status(usr, state) != UI_INTERACTIVE || linked_destroy.busy || linked_destroy.loaded_item != confirmed_item)
+				return TRUE
+			var/obj/machinery/r_n_d/destructive_analyzer/analyzer = linked_destroy
+			analyzer.busy = 1
+			analyzer.processing = TRUE
+			flick("d_analyzer_process", analyzer)
+			addtimer(CALLBACK(src, PROC_REF(finish_deconstruct), weakref(usr), analyzer), 24)
 			return TRUE
 
 		if("lock")
+			var/lock_screen = text2num(params["lock"])
+			if(!isnum(lock_screen))
+				return TRUE
 			if(allowed(usr))
-				screen = text2num(params["lock"])
+				screen = lock_screen
 			else
 				to_chat(usr, "Unauthorized Access.")
 			return TRUE
@@ -490,8 +511,8 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			return TRUE
 
 		if("reset")
-			var/choice = alert("R&D Console Database Reset", "Are you sure you want to reset the R&D console's database? Data lost cannot be recovered.", "Continue", "Cancel")
-			if(choice == "Continue")
+			var/choice = alert("Are you sure you want to reset the R&D console's database? Data lost cannot be recovered.", "R&D Console Database Reset", "Continue", "Cancel")
+			if(choice == "Continue" && tgui_status(usr, state) == UI_INTERACTIVE)
 				qdel(files)
 				files = new /datum/research(src)
 				status_message = "Database reset."
@@ -517,10 +538,16 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 					SStgui.update_uis(src)
 			return TRUE
 	return FALSE
-/obj/machinery/computer/rdconsole/proc/finish_deconstruct(weakref/W)
-	CHECK_DESTROY
-	var/mob/user = W.resolve()
-	linked_destroy.busy = 0
+/obj/machinery/computer/rdconsole/proc/finish_deconstruct(weakref/W, obj/machinery/r_n_d/destructive_analyzer/analyzer)
+	// Always release the analyzer, even if it was unlinked mid-deconstruction,
+	// otherwise it stays busy forever.
+	if(!QDELETED(analyzer))
+		analyzer.busy = 0
+		analyzer.processing = FALSE
+	if(QDELETED(analyzer) || analyzer != linked_destroy)
+		SStgui.update_uis(src)
+		return
+	var/mob/user = W?.resolve()
 	if(!linked_destroy.loaded_item)
 		to_chat(user, SPAN_NOTICE("The destructive analyzer appears to be empty."))
 		SStgui.update_uis(src)
@@ -626,54 +653,65 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			design_info["materials"] = mat_list
 		data["design_disk"] = design_info
 
+	// This runs about once a second for every viewer, and the design lists hold
+	// hundreds of entries, so only build what the current screen shows.
 	// Screen 1.1 — research levels
-	var/list/techs = list()
-	for(var/datum/tech/T in files.known_tech)
-		if(T.level < 1)
-			continue
-		techs += list(list("name" = T.name, "level" = T.level, "desc" = T.desc))
-	data["techs"] = techs
+	if(screen == 1.1)
+		var/list/techs = list()
+		for(var/datum/tech/T in files.known_tech)
+			if(T.level < 1)
+				continue
+			techs += list(list("name" = T.name, "level" = T.level, "desc" = T.desc))
+		data["techs"] = techs
 	// Screen 5.0 — known designs
-	var/list/designs_known = list()
-	for(var/datum/design/D in files.known_designs)
-		if(D.build_path)
-			designs_known += list(list("name" = D.name, "desc" = D.desc))
-	data["known_designs"] = designs_known
+	if(screen == 5)
+		var/list/designs_known = list()
+		for(var/datum/design/D in files.known_designs)
+			if(D.build_path)
+				designs_known += list(list("name" = D.name, "desc" = D.desc))
+		data["known_designs"] = designs_known
 
 	// Copy-to-disk source lists (screens 1.3 / 1.5)
-	var/list/copyable_techs = list()
-	for(var/datum/tech/T in files.known_tech)
-		copyable_techs += list(list("name" = T.name, "id" = T.id))
-	data["copyable_techs"] = copyable_techs
-	var/list/copyable_designs = list()
-	for(var/datum/design/D in files.known_designs)
-		if(D.build_path)
-			copyable_designs += list(list("name" = D.name, "id" = D.id))
-	data["copyable_designs"] = copyable_designs
+	if(screen == 1.3)
+		var/list/copyable_techs = list()
+		for(var/datum/tech/T in files.known_tech)
+			copyable_techs += list(list("name" = T.name, "id" = T.id))
+		data["copyable_techs"] = copyable_techs
+	if(screen == 1.5)
+		var/list/copyable_designs = list()
+		for(var/datum/design/D in files.known_designs)
+			if(D.build_path)
+				copyable_designs += list(list("name" = D.name, "id" = D.id))
+		data["copyable_designs"] = copyable_designs
 
 	// Destructive analyzer screens
-	if(linked_destroy)
+	if(linked_destroy && screen >= 2 && screen < 3)
 		var/list/destroy_data = list()
-		destroy_data["busy"] = linked_destroy.busy
+		destroy_data["busy"] = linked_destroy.processing
 		if(linked_destroy.loaded_item)
 			var/list/origin = list()
 			for(var/T in linked_destroy.loaded_item.origin_tech)
 				var/current = null
 				for(var/datum/tech/F in files.known_tech)
-					if(F.name == CallTechName(T))
+					if(F.id == T)
 						current = F.level
 						break
-				origin += list(list("name" = CallTechName(T), "value" = linked_destroy.loaded_item.origin_tech[T], "current" = current))
+				// Mirrors /datum/research/proc/UpdateTech() (ignoring the brain expansion event bonus).
+				var/item_level = linked_destroy.loaded_item.origin_tech[T]
+				var/new_level = current
+				if(!isnull(current) && current <= item_level)
+					new_level = max(current + 1, item_level - 1)
+				origin += list(list("name" = CallTechName(T), "value" = item_level, "current" = current, "new_level" = new_level))
 			destroy_data["item_name"] = linked_destroy.loaded_item.name
 			destroy_data["origin_tech"] = origin
 		data["destroy"] = destroy_data
 
 	// Protolathe screens
-	if(linked_lathe)
+	if(linked_lathe && screen > 3 && screen < 4)
 		data["lathe"] = build_lathe_imprinter_data(linked_lathe, TRUE)
 
 	// Circuit imprinter screens
-	if(linked_imprinter)
+	if(linked_imprinter && screen > 4 && screen < 5)
 		data["imprinter"] = build_lathe_imprinter_data(linked_imprinter, FALSE)
 
 	return data
@@ -734,19 +772,22 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		if(!(D.build_type & build_type_flag))
 			continue
 		var/mat_efficiency = 1
-		if(!is_lathe)
+		if(is_lathe)
+			var/obj/machinery/r_n_d/protolathe/PL = machine
+			mat_efficiency = PL.mat_efficiency
+		else
 			var/obj/machinery/r_n_d/circuit_imprinter/CI = machine
 			mat_efficiency = CI.mat_efficiency
 		// Each ingredient is flagged separately so the UI only marks the missing ones.
-		// The checks mirror protolathe/circuit_imprinter canBuild().
+		// The checks mirror protolathe/circuit_imprinter canBuild(), which use the discounted cost.
 		var/list/cost_parts = list()
 		for(var/M in D.materials)
-			var/needed = D.materials[M] * (is_lathe ? 1 : mat_efficiency)
-			var/missing = is_lathe ? (machine.materials[M] < needed) : (machine.materials[M] <= needed)
-			cost_parts += list(list("text" = "[needed] [CallMaterialName(M)]", "missing" = missing))
+			var/needed = D.materials[M] * mat_efficiency
+			var/missing = machine.materials[M] < needed
+			cost_parts += list(list("text" = "[round(needed, 0.1)] [CallMaterialName(M)]", "missing" = missing))
 		for(var/T in D.chemicals)
-			var/needed_chem = D.chemicals[T] * (is_lathe ? 1 : mat_efficiency)
-			cost_parts += list(list("text" = "[needed_chem] [CallReagentName(T)]", "missing" = !machine.reagents.has_reagent(T, needed_chem)))
+			var/needed_chem = D.chemicals[T] * mat_efficiency
+			cost_parts += list(list("text" = "[round(needed_chem, 0.1)] [CallReagentName(T)]", "missing" = !machine.reagents.has_reagent(T, needed_chem)))
 		var/can_build = FALSE
 		if(is_lathe)
 			var/obj/machinery/r_n_d/protolathe/PL = machine

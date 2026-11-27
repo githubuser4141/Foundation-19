@@ -33,9 +33,15 @@
 /obj/machinery/fabricator/proc/get_order_cost(datum/fabricator_build_order/order)
 	if(!istype(order) || !istype(order.target_recipe))
 		return null
+	. = get_recipe_cost(order.target_recipe)
+	for(var/material in .)
+		.[material] *= order.multiplier
+
+/// Material cost of one unit of a recipe with the current parts. The UI shows these same numbers.
+/obj/machinery/fabricator/proc/get_recipe_cost(datum/fabricator_recipe/recipe)
 	. = list()
-	for(var/material in order.target_recipe.resources)
-		.[material] = round(order.target_recipe.resources[material] * mat_efficiency) * order.multiplier
+	for(var/material in recipe.resources)
+		.[material] = max(1, round(recipe.resources[material] * mat_efficiency))
 
 /obj/machinery/fabricator/proc/can_afford_order(datum/fabricator_build_order/order)
 	var/list/cost = get_order_cost(order)
@@ -91,8 +97,10 @@
 		return
 	if(length(queued_orders) >= FABRICATOR_MAX_QUEUE)
 		return
-	multiplier = sanitize_integer(multiplier, 1, 100, 1)
-	if(!ispath(recipe.path, /obj/item/stack))
+	if(ispath(recipe.path, /obj/item/stack))
+		var/obj/item/stack/stack_path = recipe.path
+		multiplier = sanitize_integer(multiplier, 1, max(1, initial(stack_path.max_amount)), 1)
+	else
 		multiplier = 1
 
 	// Generate and track a new order. Materials are spent when the order starts.

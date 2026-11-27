@@ -134,6 +134,8 @@
 		storage_capacity[mat] = mb_rating * base_storage_capacity[mat]
 	mat_efficiency = initial(mat_efficiency) - man_rating * 0.1
 	build_time_multiplier = initial(build_time_multiplier) * man_rating
+	// Recipe costs depend on mat_efficiency.
+	update_static_data_for_all_viewers()
 
 /obj/machinery/fabricator/dismantle()
 	for(var/mat in stored_material)

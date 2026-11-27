@@ -53,13 +53,15 @@ var/list/default_material_composition = list(MATERIAL_STEEL = 0, MATERIAL_ALUMIN
 	for(var/f in materials)
 		. += materials[f]
 
-/obj/machinery/r_n_d/proc/getLackingMaterials(datum/design/D)
+/// Lists what is short for a design. `efficiency` is the machine's material discount.
+/obj/machinery/r_n_d/proc/getLackingMaterials(datum/design/D, efficiency = 1)
 	var/list/ret = list()
 	for(var/M in D.materials)
-		if(materials[M] < D.materials[M])
-			ret += "[D.materials[M] - materials[M]] [M]"
+		var/needed = D.materials[M] * efficiency
+		if(materials[M] < needed)
+			ret += "[round(needed - materials[M], 0.1)] [M]"
 	for(var/C in D.chemicals)
-		if(!reagents.has_reagent(C, D.chemicals[C]))
+		if(!reagents.has_reagent(C, D.chemicals[C] * efficiency))
 			ret += C
 	return english_list(ret)
 

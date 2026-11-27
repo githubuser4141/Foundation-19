@@ -25,6 +25,9 @@
 		else
 			return
 	// Client does NOT have tgui_input on: Returns regular input
+	// Nobody to ask (a disconnected player or a mob without a client).
+	if(!user.client)
+		return
 	if(user.client.get_preference_value(/datum/client_preference/use_tgui_inputs) == GLOB.PREF_NO)
 		if(encode)
 			if(multiline)
@@ -118,12 +121,12 @@
 	// with this so reused pooled windows don't carry a previous modal's
 	// input/selection into the new one.
 	data["modal_id"] = "[REF(src)]"
-	data["large_buttons"] = (user.client.get_preference_value(/datum/client_preference/large_tgui_inputs) == GLOB.PREF_YES)
+	data["large_buttons"] = (user.client?.get_preference_value(/datum/client_preference/large_tgui_inputs) == GLOB.PREF_YES)
 	data["max_length"] = max_length
 	data["message"] = message
 	data["multiline"] = multiline
 	data["placeholder"] = default // Default is a reserved keyword
-	data["swapped_buttons"] = (user.client.get_preference_value(/datum/client_preference/swap_tgui_inputs) == GLOB.PREF_YES)
+	data["swapped_buttons"] = (user.client?.get_preference_value(/datum/client_preference/swap_tgui_inputs) == GLOB.PREF_YES)
 	data["title"] = title
 	return data
 

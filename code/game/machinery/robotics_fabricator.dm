@@ -1,3 +1,6 @@
+/// Most designs that can wait in the exosuit fabricator queue.
+#define EXOFAB_MAX_QUEUE 30
+
 /obj/machinery/robotics_fabricator
 	name = "Exosuit Fabricator"
 	desc = "A machine used for construction of robotics and mechs."
@@ -72,6 +75,8 @@
 
 	T += total_component_rating_of_type(/obj/item/stock_parts/micro_laser)// Not resetting T is intended; speed is affected by both
 	speed = T / 2 // 1 -> 3
+	// Costs and build times shown in the design list depend on the parts.
+	update_static_data_for_all_viewers()
 
 /obj/machinery/robotics_fabricator/interface_interact(mob/user)
 	tgui_interact(user)
@@ -90,8 +95,23 @@
 	if(current)
 		data["current"] = current.name
 	data["queue"] = get_queue_names()
-	data["buildable"] = get_build_options()
+	data["max_queue"] = EXOFAB_MAX_QUEUE
 	data["category"] = category
+	data["manufacturer"] = manufacturer
+	data["materials"] = get_materials()
+	data["maxres"] = res_max_amount
+	data["sync"] = sync_message
+	data["paused"] = paused
+	if(current)
+		data["builtperc"] = round((progress / max(1, current.time)) * 100)
+
+	return data
+
+// The design and manufacturer lists only change on a sync or a parts upgrade,
+// so they are sent once instead of every update.
+/obj/machinery/robotics_fabricator/tgui_static_data(mob/user)
+	var/list/data = list()
+	data["buildable"] = get_build_options()
 	data["categories"] = categories
 	if(all_robolimbs)
 		var/list/T = list()
@@ -101,14 +121,6 @@
 				continue
 			T += list(list("id" = A, "company" = R.company))
 		data["manufacturers"] = T
-		data["manufacturer"] = manufacturer
-	data["materials"] = get_materials()
-	data["maxres"] = res_max_amount
-	data["sync"] = sync_message
-	data["paused"] = paused
-	if(current)
-		data["builtperc"] = round((progress / current.time) * 100)
-
 	return data
 
 /obj/machinery/robotics_fabricator/tgui_act(action, list/params, datum/tgui/ui, datum/tgui_state/state)
@@ -209,20 +221,26 @@
 		busy = 0
 
 /obj/machinery/robotics_fabricator/proc/add_to_queue(index)
+	// The index comes from the client: only accept buildable exosuit designs.
+	if(!is_valid_index(index, files.known_designs) || length(queue) >= EXOFAB_MAX_QUEUE)
+		return
 	var/datum/design/D = files.known_designs[index]
+	if(!D.build_path || !(D.build_type & MECHFAB))
+		return
 	queue += D
 	update_busy()
 
 /obj/machinery/robotics_fabricator/proc/remove_from_queue(index)
+	if(!is_valid_index(index, queue))
+		return
 	if(index == 1)
 		progress = 0
-	if (length(queue) >= index)
-		queue.Cut(index, index + 1)
+	queue.Cut(index, index + 1)
 	update_busy()
 
 /obj/machinery/robotics_fabricator/proc/can_build(datum/design/D)
 	for(var/M in D.materials)
-		if(materials[M] <= D.materials[M] * mat_efficiency)
+		if(materials[M] < D.materials[M] * mat_efficiency)
 			return 0
 	return 1
 
@@ -280,7 +298,7 @@
 			continue
 		categories |= D.category
 	if(!category || !(category in categories))
-		category = categories[1]
+		category = length(categories) ? categories[1] : null
 
 /obj/machinery/robotics_fabricator/proc/get_materials()
 	. = list()
@@ -316,3 +334,6 @@
 		files.RefreshResearch()
 		sync_message = "Sync complete."
 	update_categories()
+	update_static_data_for_all_viewers()
+
+#undef EXOFAB_MAX_QUEUE

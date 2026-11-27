@@ -89,23 +89,26 @@
 			node.unlock_catalog = bonus["catalog"] || list()
 		nodes[node.node_id] = node
 
+/// Node ids are text. A number would index the list by position and return a key, not a node.
 /datum/scp_tech_tree/proc/get_node(node_id)
+	if(!istext(node_id))
+		return null
 	return nodes[node_id]
 
 /datum/scp_tech_tree/proc/can_unlock(node_id, available_points)
-	var/datum/scp_tech_node/node = nodes[node_id]
+	var/datum/scp_tech_node/node = get_node(node_id)
 	if(!node || node.unlocked)
 		return FALSE
 	if(available_points < node.research_cost)
 		return FALSE
 	for(var/prereq_id in node.prerequisites)
-		var/datum/scp_tech_node/prereq = nodes[prereq_id]
+		var/datum/scp_tech_node/prereq = get_node(prereq_id)
 		if(!prereq || !prereq.unlocked)
 			return FALSE
 	return TRUE
 
 /datum/scp_tech_tree/proc/unlock_node(node_id, researcher_ckey)
-	var/datum/scp_tech_node/node = nodes[node_id]
+	var/datum/scp_tech_node/node = get_node(node_id)
 	if(!node || node.unlocked)
 		return FALSE
 	node.unlocked = TRUE

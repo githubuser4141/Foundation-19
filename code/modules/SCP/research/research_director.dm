@@ -87,7 +87,7 @@ GLOBAL_DATUM_INIT(scp_research_director, /datum/scp_research_director, new)
 			for(var/prereq_id in node.prerequisites)
 				var/datum/scp_tech_node/prereq = tech_tree.get_node(prereq_id)
 				if(!prereq || !prereq.unlocked)
-					to_chat(user, SPAN_WARNING("Prerequisite missing: [prereq.name]."))
+					to_chat(user, SPAN_WARNING("Prerequisite missing: [prereq ? prereq.name : prereq_id]."))
 					return FALSE
 		if(node && site_research_points < node.research_cost)
 			to_chat(user, SPAN_WARNING("Not enough site research points ([site_research_points]/[node.research_cost])."))
