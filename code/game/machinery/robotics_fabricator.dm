@@ -85,7 +85,7 @@
 /obj/machinery/robotics_fabricator/tgui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
-		ui = new(user, src, "RoboticsFabricator", "Exosuit Fabricator UI", 800, 600)
+		ui = new(user, src, "RoboticsFabricator", "Exosuit Fabricator UI", 900, 680)
 		ui.open()
 
 /obj/machinery/robotics_fabricator/tgui_data(mob/user)
@@ -128,7 +128,12 @@
 		return TRUE
 
 	if(action == "build")
-		add_to_queue(text2num(params["build"]))
+		var/count = clamp(round(text2num(params["amount"]) || 1), 1, 5)
+		for(var/i in 1 to count)
+			add_to_queue(text2num(params["build"]))
+
+	if(action == "build_group")
+		queue_group(params["category"], params["group"])
 
 	if(action == "remove")
 		remove_from_queue(text2num(params["remove"]))
@@ -230,6 +235,39 @@
 	queue += D
 	update_busy()
 
+/// Queues every buildable design in a category (and optional group), up to the queue limit.
+/obj/machinery/robotics_fabricator/proc/queue_group(category_name, group)
+	if(!(category_name in categories))
+		return
+	for(var/i = 1 to length(files.known_designs))
+		if(length(queue) >= EXOFAB_MAX_QUEUE)
+			break
+		var/datum/design/D = files.known_designs[i]
+		if(D.category != category_name || !D.build_path || !(D.build_type & MECHFAB))
+			continue
+		if(group && get_design_group(D) != group)
+			continue
+		add_to_queue(i)
+
+/// Sub-group a design is listed under in the catalogue tree, or null for none.
+/obj/machinery/robotics_fabricator/proc/get_design_group(datum/design/D)
+	var/path = D.build_path
+	if(ispath(path, /obj/item/mech_component/sensors))
+		return "Sensors"
+	if(ispath(path, /obj/item/mech_component/chassis))
+		return "Chassis"
+	if(ispath(path, /obj/item/mech_component/manipulators))
+		return "Manipulators"
+	if(ispath(path, /obj/item/mech_component/propulsion))
+		return "Motivators"
+	if(ispath(path, /obj/item/robot_parts/robot_component/armour/exosuit))
+		return "Armour"
+	if(D.category == "Exosuits")
+		return "Systems"
+	if(D.category == "Robot")
+		return ispath(path, /obj/item/robot_parts/robot_component) ? "Components" : "Frames and limbs"
+	return null
+
 /obj/machinery/robotics_fabricator/proc/remove_from_queue(index)
 	if(!is_valid_index(index, queue))
 		return
@@ -277,7 +315,7 @@
 		var/datum/design/D = files.known_designs[i]
 		if(!D.build_path || !(D.build_type & MECHFAB))
 			continue
-		. += list(list("name" = D.name, "id" = i, "category" = D.category, "resourses" = get_design_resourses(D), "time" = get_design_time(D)))
+		. += list(list("name" = D.name, "id" = i, "category" = D.category, "group" = get_design_group(D), "resourses" = get_design_resourses(D), "time" = get_design_time(D)))
 
 /obj/machinery/robotics_fabricator/proc/get_design_resourses(datum/design/D)
 	var/list/F = list()

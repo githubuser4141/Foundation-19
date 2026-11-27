@@ -196,6 +196,33 @@ $scp-mono: ('Consolas', 'Courier New', monospace);
   .TerminalRow__cols { display: flex; align-items: center; }
   .TerminalRow__col { flex-shrink: 0; }
 
+  // Folder tree (exosuit fabricator catalogue). Lines invert like buttons.
+  .TerminalTree__node {
+    display: block;
+    padding: 0 0.5em;
+    line-height: 1.75em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    color: $scp-text;
+    &:hover {
+      background-color: $scp-text;
+      color: $scp-bg;
+      .TerminalTree__glyph, .TerminalTree__count { color: $scp-bg; }
+    }
+  }
+  .TerminalTree__node--top { color: $scp-dim; text-transform: uppercase; }
+  .TerminalTree__node--selected {
+    background-color: $scp-text;
+    color: $scp-bg;
+    .TerminalTree__glyph, .TerminalTree__count { color: $scp-bg; }
+  }
+  .TerminalTree__glyph { color: $scp-faint; white-space: pre; }
+  .TerminalTree__count { color: $scp-faint; }
+  // Group heading row inside a design table.
+  .TerminalTable__group { color: $scp-dim; font-size: 0.9em; letter-spacing: 0.08em; }
+
   // Inputs are an underlined prompt line rather than a boxed form field.
   .Input {
     font-family: $scp-mono;
