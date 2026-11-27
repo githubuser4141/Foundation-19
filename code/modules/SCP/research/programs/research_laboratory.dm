@@ -77,6 +77,9 @@
 	var/can_manage = program_has_access(user, 0, ACCESS_SCIENCE_LVL3)
 	switch(action)
 		if("PRG_select_scp")
+			// Designations are text; tgui params are JSON, so a client can send anything.
+			if(!istext(params["designation"]))
+				return
 			selected_scp = params["designation"]
 			return TRUE
 		if("PRG_unlock_node")
