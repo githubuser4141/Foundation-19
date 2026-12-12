@@ -179,7 +179,8 @@
 
 /mob/living/exosuit/proc/autofire_step()
 	var/obj/item/gun/G = get_autofire_gun(autofire_system)
-	if(!G || QDELETED(autofire_pilot) || !can_fire_system(autofire_pilot, autofire_system, autofire_hardpoint))
+	// A pilot who has lost the window (or the mouse-up) can't still be holding the trigger.
+	if(!G || QDELETED(autofire_pilot) || !autofire_pilot.client || !can_fire_system(autofire_pilot, autofire_system, autofire_hardpoint))
 		stop_autofire()
 		return
 	if(!G.can_autofire())
@@ -188,13 +189,19 @@
 	if(uses_fixed_aim(autofire_system))
 		target = get_aim_target(autofire_hardpoint)
 	else
-		if(QDELETED(target))
+		if(QDELETED(target) || get_dist(src, target) > world.view + 2)
 			stop_autofire()
 			return
 		// Only at what's in front.
 		if(get_turf(target) == get_turf(src) || !(get_dir(src, target) & dir))
 			return
 	if(!target)
+		return
+	// Out of rounds and nothing to reload from: let go of the trigger.
+	var/obj/item/gun/mech_ballistic/ballistic = G
+	if(istype(ballistic) && ballistic.rounds <= 0 && (ballistic.reserve <= 0 || !auto_reload))
+		G.handle_click_empty(autofire_pilot)
+		stop_autofire()
 		return
 	autofire_fired = TRUE
 	G.Fire(target, src, null, (get_dist(target, src) <= 1), FALSE, FALSE)

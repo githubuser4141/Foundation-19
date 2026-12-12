@@ -2,14 +2,27 @@ GLOBAL_LIST_EMPTY(mech_icon_state_cache)
 GLOBAL_LIST_EMPTY(mech_mask_cache)
 GLOBAL_LIST_EMPTY(mech_half_icon_cache)
 
-/// TRUE if `icon_file` has `state`. Cached per file.
+/// TRUE if `icon_file` has `state`. Cached per file as a lookup table, since icon updates check
+/// many states.
 /proc/mech_icon_has_state(icon_file, state)
 	var/key = "[icon_file]"
 	var/list/states = GLOB.mech_icon_state_cache[key]
 	if(!states)
-		states = icon_states(icon_file)
+		states = list()
+		for(var/icon_state in icon_states(icon_file))
+			states[icon_state] = TRUE
 		GLOB.mech_icon_state_cache[key] = states
-	return (state in states)
+	return !!states[state]
+
+GLOBAL_LIST_EMPTY(mech_pilot_mask_cache)
+
+/// The pilot mask for one facing of a cockpit, as a one-direction icon. Cached.
+/proc/get_mech_pilot_mask(mask_state, dir)
+	var/key = "[mask_state]-[dir]"
+	. = GLOB.mech_pilot_mask_cache[key]
+	if(!.)
+		. = icon(MECH_PARTS_EXTRA_ICON, mask_state, dir)
+		GLOB.mech_pilot_mask_cache[key] = .
 
 /proc/get_mech_image(decal, cache_key, cache_icon, image_colour, overlay_layer = FLOAT_LAYER)
 	return get_mech_part_image(cache_key, cache_icon, image_colour, decal, overlay_layer)
@@ -195,7 +208,6 @@ GLOBAL_LIST_EMPTY(mech_half_icon_cache)
 			new_overlays += I
 	new_overlays += get_equipment_overlays()
 	set_overlays(new_overlays)
-	update_flip_transform(FALSE)
 
 /// Overlays for mounted equipment. `behind`: only the ones drawn behind the exosuit.
 /mob/living/exosuit/proc/get_equipment_overlays(behind = FALSE)
@@ -248,7 +260,7 @@ GLOBAL_LIST_EMPTY(mech_half_icon_cache)
 				// Cut the pilot to the cockpit so they don't poke out through the hull.
 				if(has_mask)
 					draw_pilot.appearance_flags |= KEEP_TOGETHER
-					draw_pilot.filters = filter(type = "alpha", icon = icon(MECH_PARTS_EXTRA_ICON, mask_state, dir), x = 8 - directional_offset_values["x"], y = 8 - directional_offset_values["y"])
+					draw_pilot.filters = filter(type = "alpha", icon = get_mech_pilot_mask(mask_state, dir), x = 8 - directional_offset_values["x"], y = 8 - directional_offset_values["y"])
 			LAZYADD(pilot_overlays, draw_pilot)
 		if(update_overlays && LAZYLEN(pilot_overlays))
 			add_overlay(pilot_overlays)

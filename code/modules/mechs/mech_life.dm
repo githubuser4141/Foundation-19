@@ -3,14 +3,20 @@
 
 /mob/living/exosuit/Life()
 
-	for(var/thing in pilots)
+	for(var/thing in pilots?.Copy())
 		var/mob/pilot = thing
-		if(pilot.loc != src) // Admin jump or teleport/grab.
-			if(pilot.client)
-				pilot.client.screen -= hud_elements
-				LAZYREMOVE(pilots, pilot)
-				UNSETEMPTY(pilots)
-		update_pilots()
+		if(QDELETED(pilot) || pilot.loc != src) // Admin jump or teleport/grab.
+			// Clientless pilots too, or the seat stays taken forever.
+			pilot?.client?.screen -= hud_elements
+			if(!QDELETED(pilot))
+				pilot.RemoveClickHandler(/datum/click_handler/default/mech)
+				LAZYREMOVE(pilot.additional_vision_handlers, src)
+				pilot.clear_alert(ALERT_CHARGE)
+				pilot.clear_alert(ALERT_MECH_DAMAGE)
+			LAZYREMOVE(pilots, pilot)
+			UNSETEMPTY(pilots)
+			pilot_left(pilot)
+	update_pilots()
 
 	if(radio)
 		radio.on = (head && head.radio && head.radio.is_functional() && get_cell(FALSE, ME_ANY_POWER))
@@ -37,6 +43,9 @@
 	updatehealth()
 	if(health <= 0 && stat != DEAD)
 		death()
+		// Wrecked exosuits are deleted: nothing left to update.
+		if(QDELETED(src))
+			return
 
 	if(emp_damage > 0)
 		emp_damage -= min(1, emp_damage) //Reduce emp accumulation over time

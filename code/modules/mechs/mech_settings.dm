@@ -205,6 +205,11 @@
 		return
 	if(!obstacle.density || ismob(obstacle))
 		return
+	// Doors that are opening, or that will let the exosuit through, aren't in the way.
+	if(istype(obstacle, /obj/machinery/door))
+		var/obj/machinery/door/D = obstacle
+		if(D.operating || D.allowed(src))
+			return
 	var/obj/item/mech_component/manipulators/arm = get_punching_arm()
 	if(!arm)
 		return

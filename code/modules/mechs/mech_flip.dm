@@ -146,8 +146,6 @@
 				lying.Scale(1, -0.55)
 				lying.Translate(0, -6)
 	if(!animated)
-		if(!flipped && transform == lying)
-			return
 		transform = lying
 		return
 	animate(src, transform = lying, time = flipped ? 0.3 SECONDS : 0.6 SECONDS, easing = flipped ? (BOUNCE_EASING | EASE_OUT) : SINE_EASING)

@@ -90,20 +90,27 @@
 /obj/item/gun/mech_ballistic/proc/reload(mob/user)
 	var/wanted = max_rounds - rounds
 	if(wanted <= 0)
-		if(user)
-			to_chat(user, SPAN_NOTICE("\The [src] is fully loaded."))
+		tell_crew(user, SPAN_NOTICE("\The [src] is fully loaded."))
 		return FALSE
 	if(reserve <= 0)
-		if(user)
-			to_chat(user, SPAN_WARNING("\The [src]'s reserve is empty."))
+		tell_crew(user, SPAN_WARNING("\The [src]'s reserve is empty."))
 		return FALSE
 	var/moved = min(wanted, reserve)
 	reserve -= moved
 	rounds += moved
 	playsound(get_turf(src), 'sounds/weapons/guns/interaction/rifle_load.ogg', 40, TRUE)
-	if(user)
-		to_chat(user, SPAN_NOTICE("\The [src] reloads. ([rounds]/[max_rounds], [reserve] in reserve)"))
+	tell_crew(user, SPAN_NOTICE("\The [src] reloads. ([rounds]/[max_rounds], [reserve] in reserve)"))
 	return TRUE
+
+/// Tells `user` a message; when the exosuit itself is the user (automatic fire), its pilots.
+/obj/item/gun/mech_ballistic/proc/tell_crew(mob/user, message)
+	var/mob/living/exosuit/E = user
+	if(istype(E))
+		for(var/mob/pilot in E.pilots)
+			to_chat(pilot, message)
+		return
+	if(user)
+		to_chat(user, message)
 
 /// Adds up to `amount` rounds to the reserve. Returns how many went in.
 /obj/item/gun/mech_ballistic/proc/add_reserve(amount)

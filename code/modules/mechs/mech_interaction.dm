@@ -250,20 +250,24 @@
 		// Set the new system.
 		selected_system = hardpoints[hardpoint_tag]
 		selected_hardpoint = hardpoint_tag
+		// Mid-click (see mech_controls.dm): this is the pilot's new selection to keep afterwards.
+		if(routed_clicks)
+			real_selected_system = selected_system
+			real_selected_hardpoint = selected_hardpoint
 		return 1 // The element calling this proc will set its own icon.
 	return 0
 
 /mob/living/exosuit/proc/clear_selected_hardpoint()
-
-	if(selected_hardpoint)
-		for(var/hardpoint in hardpoints)
-			if(hardpoint != selected_hardpoint)
-				continue
-			var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[hardpoint]
-			if(istype(H))
-				H.icon_state = "hardpoint"
-				break
-		selected_system = null
+	// An armed hand keeps its lit button: arming isn't selection.
+	if(selected_hardpoint && !armed_hands[selected_hardpoint])
+		var/atom/movable/screen/exosuit/hardpoint/H = hardpoint_hud_elements[selected_hardpoint]
+		if(istype(H))
+			H.icon_state = "hardpoint"
+	// Mid-click, the pilot's own selection goes too if that's what's being cleared.
+	if(routed_clicks && real_selected_hardpoint == selected_hardpoint)
+		real_selected_system = null
+		real_selected_hardpoint = null
+	selected_system = null
 	selected_hardpoint = null
 
 /mob/living/exosuit/proc/check_enter(mob/user)

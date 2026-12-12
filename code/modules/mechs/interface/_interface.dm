@@ -124,6 +124,8 @@
 	refresh_hud()
 
 /mob/living/exosuit/handle_hud_icons_health()
+	if(!hud_health)
+		return
 
 	hud_health.cut_overlays()
 

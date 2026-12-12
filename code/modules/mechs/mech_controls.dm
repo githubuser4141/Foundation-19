@@ -21,6 +21,12 @@
 	var/list/armed_hands = list()
 	/// Hand whose mouse button made the click being processed, or null.
 	var/click_hand
+	/// Clicks being routed right now. Equipment that works over time (the mender, sleeper, clamp)
+	/// sleeps inside its click, so another click can start before the first one finishes.
+	var/routed_clicks = 0
+	/// The pilot's own selection, kept while routed clicks swap in the system they use.
+	var/obj/item/mech_equipment/real_selected_system
+	var/real_selected_hardpoint
 	/// TRUE while a punch is winding up.
 	var/punch_winding_up = FALSE
 	/// Key -> hotkey action id (see GLOB.exosuit_hotkey_actions).
@@ -74,13 +80,17 @@
 	equip.attack_self(user)
 
 /// The system a click with `right` (the right mouse button) uses, as list(system, hardpoint).
-/mob/living/exosuit/proc/get_click_system(right)
+/// `chosen_system` and `chosen_hardpoint` are the pilot's own selection, if not the current one.
+/mob/living/exosuit/proc/get_click_system(right, chosen_system = selected_system, chosen_hardpoint = selected_hardpoint)
+	if(routed_clicks && chosen_system == selected_system)
+		chosen_system = real_selected_system
+		chosen_hardpoint = real_selected_hardpoint
 	var/hand = right ? HARDPOINT_RIGHT_HAND : HARDPOINT_LEFT_HAND
 	if(armed_hands[hand] && hardpoints[hand])
 		return list(hardpoints[hand], hand)
-	if(right || is_hand_hardpoint(selected_hardpoint))
+	if(right || is_hand_hardpoint(chosen_hardpoint))
 		return list(null, null)
-	return list(selected_system, selected_hardpoint)
+	return list(chosen_system, chosen_hardpoint)
 
 // Routes clicks by mouse button, then lets the normal exosuit click handling do the rest.
 /mob/living/exosuit/ClickOn(atom/A, params, mob/user)
@@ -109,23 +119,31 @@
 				H.icon_state = "[initial(H.icon_state)]_selected"
 			return
 
-	var/list/use = get_click_system(right)
-	var/old_system = selected_system
-	var/old_hardpoint = selected_hardpoint
+	// Only the outermost click remembers the pilot's own selection, and only it puts it back.
+	if(!routed_clicks)
+		real_selected_system = selected_system
+		real_selected_hardpoint = selected_hardpoint
+	var/list/use = get_click_system(right, real_selected_system, real_selected_hardpoint)
 	selected_system = use[1]
 	selected_hardpoint = use[2]
 	click_hand = right ? HARDPOINT_RIGHT_HAND : HARDPOINT_LEFT_HAND
 	if(right)
 		modifiers -= "right"
 		params = list2params(modifiers)
+	routed_clicks++
 	. = handle_click(A, params, user)
+	routed_clicks--
 	click_hand = null
+	if(routed_clicks)
+		return
 	// Put the selection back, unless it went away during the click.
-	if(old_system && !(old_system in hardpoints_list()))
-		old_system = null
-		old_hardpoint = null
-	selected_system = old_system
-	selected_hardpoint = old_hardpoint
+	if(real_selected_system && !(real_selected_system in hardpoints_list()))
+		real_selected_system = null
+		real_selected_hardpoint = null
+	selected_system = real_selected_system
+	selected_hardpoint = real_selected_hardpoint
+	real_selected_system = null
+	real_selected_hardpoint = null
 
 /// Equipment currently mounted.
 /mob/living/exosuit/proc/hardpoints_list()
