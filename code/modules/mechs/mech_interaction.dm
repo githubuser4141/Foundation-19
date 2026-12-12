@@ -574,6 +574,7 @@
 				to_chat(user, SPAN_NOTICE("Hull Integrity: <b>[round(100 * max(0, health) / max(1, maxHealth))]%</b>"))
 				for(var/obj/item/mech_component/MC in get_parts())
 					MC.return_diagnostics(user)
+				report_software_boards(user)
 				return
 	return ..()
 

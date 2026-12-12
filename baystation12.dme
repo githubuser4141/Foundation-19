@@ -2116,6 +2116,7 @@
 #include "code\modules\mechs\mech_movement.dm"
 #include "code\modules\mechs\mech_parts.dm"
 #include "code\modules\mechs\mech_settings.dm"
+#include "code\modules\mechs\mech_software_labels.dm"
 #include "code\modules\mechs\mech_wreckage.dm"
 #include "code\modules\mechs\components\_components.dm"
 #include "code\modules\mechs\components\armour.dm"

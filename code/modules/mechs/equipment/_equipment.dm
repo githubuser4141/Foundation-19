@@ -58,9 +58,12 @@
 
 /obj/item/mech_equipment/examine(mob/user, distance)
 	. = ..()
+	// Printed on the casing: which software board the exosuit needs to run it.
+	if(length(restricted_software))
+		to_chat(user, SPAN_NOTICE("Requires software board: <b>[get_exosystem_board_list(restricted_software)]</b>."))
+	else
+		to_chat(user, SPAN_NOTICE("Requires no software board."))
 	if(user.skill_check(SKILL_DEVICES, SKILL_BASIC))
-		if(length(restricted_software))
-			to_chat(user, SPAN_SUBTLE("It seems it would require [english_list(restricted_software)] to be used."))
 		if(length(restricted_hardpoints))
 			to_chat(user, SPAN_SUBTLE("You figure it could be mounted in the [english_list(restricted_hardpoints)]."))
 
@@ -130,8 +133,8 @@
 
 
 /obj/item/mech_equipment/mounted_system/Destroy()
-	UnregisterSignal(holding, COMSIG_PARENT_QDELETING)
 	if(holding)
+		UnregisterSignal(holding, COMSIG_PARENT_QDELETING)
 		QDEL_NULL(holding)
 	. = ..()
 

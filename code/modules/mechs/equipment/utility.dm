@@ -305,7 +305,8 @@
 		return
 	var/scale = owner.spotlight_brightness / 100
 	l_color = owner.get_spotlight_colour()
-	l_max_bright = clamp(initial(l_max_bright) * scale, 0.2, 2)
+	// The lighting system caps brightness at 1: past that, brighter settings only reach further.
+	l_max_bright = clamp(initial(l_max_bright) * scale, 0.2, 1)
 	l_outer_range = max(2, round(initial(l_outer_range) * scale))
 	if(!on)
 		return

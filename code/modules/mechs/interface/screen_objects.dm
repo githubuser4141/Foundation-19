@@ -342,6 +342,7 @@
 			to_chat(usr, SPAN_NOTICE("Hull Integrity: <b>[round(100 * max(0, owner.health) / max(1, owner.maxHealth))]%</b>"))
 			for(var/obj/item/mech_component/MC in owner.get_parts())
 				MC.return_diagnostics(usr)
+			owner.report_software_boards(usr)
 
 //Controls if cameras set the vision flags
 /atom/movable/screen/exosuit/toggle/camera
